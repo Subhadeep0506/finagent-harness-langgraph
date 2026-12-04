@@ -1,0 +1,44 @@
+[project]
+name = "finqa-harness"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Sukanya Bag", email = "sukannya472@gmail.com" },
+    { name = "Subhadeep Mandal", email = "subhadeepdoublecap@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115.0",
+    "langchain>=1.0.0",
+    "pandas>=2.2.0",
+    "psycopg2-binary>=2.9.9",
+    "pyarrow>=14.0.0",
+    "python-dotenv>=1.0.0",
+    "sqlalchemy>=2.0.0",
+    "uvicorn[standard]>=0.30.0",
+    "passlib[bcrypt]>=1.7.4",
+    "pydantic[email]>=2.0.0",
+    "pydantic-settings>=2.0.0",
+    "python-jose[cryptography]>=3.3.0",
+    "langchain-google-genai>=4.5.3",
+    "mem0ai>=2.2.1",
+    "langchain-qdrant>=1.2.0",
+    "langgraph-checkpoint-sqlite>=3.1.3",
+    "fastembed>=0.9.1",
+    "aiosqlite>=0.22.1",
+]
+
+[tool.uv.sources]
+
+[tool.uv]
+package = false
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[dependency-groups]
+dev = [
+    "ipykernel>=6.29.5",
+]
