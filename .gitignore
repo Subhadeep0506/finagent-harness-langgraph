@@ -5,3 +5,7 @@
 
 *.parquet
 .storage/
+# Python cache
+__pycache__/
+*.py[cod]
+*.class
