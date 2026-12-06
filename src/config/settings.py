@@ -20,6 +20,11 @@ class Settings(BaseSettings):
     embedding_dims: int = 384
     cache_similarity_threshold: float = 0.85
 
+    daytona_api_key: str = ""
+    daytona_target: str = ""
+    daytona_region: str = ""
+    daytona_timeout: float = 30.0
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

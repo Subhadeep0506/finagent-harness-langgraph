@@ -13,7 +13,7 @@ from src.core.agents.cache_matcher.schema import (
     CacheMatcherState,
     CacheWorkerState,
 )
-from src.lib.cache import get_semantic_cache
+from src.lib.storage.cache import get_semantic_cache
 
 
 def fan_out_fragments(state: CacheMatcherState) -> list[Send] | str:
