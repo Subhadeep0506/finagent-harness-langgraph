@@ -50,6 +50,9 @@ export interface TraceEvent {
   status: TraceStatus;
   nodeId?: string;
   evidenceId?: string;
+  startedAt?: number;
+  rawStatus?: string;
+  meta?: Record<string, unknown>;
 }
 
 export interface SqlEvidence {
@@ -98,6 +101,7 @@ export interface WebEvidence {
   query: string;
   latencyMs: number;
   results: WebResult[];
+  scrapedPages?: { url: string; title: string; markdown: string; success: boolean }[];
 }
 
 export interface PythonEvidence {
@@ -192,6 +196,9 @@ export interface AssistantMessage {
   response: ResponsePayload | null;
   approvalLog: ApprovalEntry[];
   totalMs: number;
+  liveCitations?: { label: string; url?: string }[];
+  followUps?: string[];
+  chartPayload?: Record<string, unknown> | null;
 }
 
 export type Message = UserMessage | AssistantMessage;

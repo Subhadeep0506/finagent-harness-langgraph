@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     daytona_region: str = ""
     daytona_timeout: float = 30.0
 
+    ateve_api_key: str = ""
+    crawl4ai_api_key: str = ""
+    crawl4ai_api_base: str = "https://api.crawl4ai.com"
+
+    sql_default_limit: int = 100
+    sql_max_limit: int = 500
+    cors_origins: str = (
+        "http://localhost:5173,http://localhost:3000,http://localhost:8080,"
+        "http://127.0.0.1:5173,http://127.0.0.1:3000,http://127.0.0.1:8080"
+    )
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",

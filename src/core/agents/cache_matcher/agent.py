@@ -32,7 +32,6 @@ def fan_out_fragments(state: CacheMatcherState) -> list[Send] | str:
             },
         )
         for idx, frag in enumerate(fragments)
-        if frag.get("label") in ("fresh", "follow_up")
     ]
 
 
@@ -40,6 +39,23 @@ async def match_fragment_node(state: CacheWorkerState) -> dict[str, list[dict[st
     writer = get_stream_writer()
     frag = state["fragment"]
     frag_id = frag.get("fragment_id", f"f{state['index'] + 1}")
+
+    if frag.get("label") not in ("fresh", "follow_up") or (state.get("active_context") or {}).get("force_refresh"):
+        writer({
+            "node": "cache_matcher",
+            "status": "skipped",
+            "fragment_id": frag_id,
+            "label": frag.get("label"),
+            "force_refresh": bool((state.get("active_context") or {}).get("force_refresh")),
+        })
+        passthrough = {
+            **frag,
+            "cache_hits": [],
+            "has_cache_response": False,
+            "_index": state["index"],
+        }
+        return {"matched_fragments": [passthrough]}
+
     writer({"node": "cache_matcher", "status": "matching", "fragment_id": frag_id})
 
     cache = get_semantic_cache()

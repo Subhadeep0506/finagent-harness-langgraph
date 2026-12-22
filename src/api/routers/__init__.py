@@ -1,6 +1,8 @@
 """Public re-export of all FastAPI routers."""
 
 from src.api.routers.approvals import router as approvals_router
+from src.api.routers.chat import router as chat_router
+from src.api.routers.edgar import router as edgar_router
 from src.api.routers.events import router as events_router
 from src.api.routers.messages import router as messages_router
 from src.api.routers.sessions import router as sessions_router
@@ -14,4 +16,6 @@ __all__ = [
     "approvals_router",
     "events_router",
     "tool_calls_router",
+    "chat_router",
+    "edgar_router",
 ]

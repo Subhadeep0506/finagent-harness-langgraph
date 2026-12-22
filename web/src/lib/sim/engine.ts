@@ -98,8 +98,26 @@ export function applyEvent(m: AssistantMessage, ev: SimEvent): AssistantMessage 
     case "trace": {
       const idx = m.trace.findIndex((t) => t.id === ev.event.id);
       const trace = [...m.trace];
-      if (idx >= 0) trace[idx] = ev.event;
-      else trace.push(ev.event);
+      if (idx >= 0) {
+        const prev = trace[idx];
+        const startedAt = prev.startedAt ?? ev.event.startedAt;
+        const computedLatency =
+          ev.event.latencyMs > 0
+            ? ev.event.latencyMs
+            : startedAt && ev.event.status !== "running"
+              ? Math.max(0, Date.now() - startedAt)
+              : prev.latencyMs;
+        const mergedMeta = prev.meta || ev.event.meta ? { ...(prev.meta ?? {}), ...(ev.event.meta ?? {}) } : undefined;
+        trace[idx] = {
+          ...prev,
+          ...ev.event,
+          startedAt,
+          latencyMs: computedLatency,
+          meta: mergedMeta,
+        };
+      } else {
+        trace.push(ev.event);
+      }
       return { ...m, trace };
     }
     case "evidence":

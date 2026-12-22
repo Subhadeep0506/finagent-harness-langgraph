@@ -9,6 +9,7 @@ import { type DrawerTab, useActiveThread, useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 import { KindIcon, Pill, StatusIcon, fmtMs } from "./bits";
+import { MarkdownContent } from "./MarkdownContent";
 
 function kindTab(e: Evidence): DrawerTab {
   return e.kind === "sql" ? "sql" : e.kind === "python" ? "python" : "text";
@@ -34,17 +35,7 @@ export function EvidenceDrawer() {
         <Button variant="ghost" size="icon" className="size-7" onClick={() => setDrawer({ open: false })} aria-label="Close evidence inspector"><X className="size-4" /></Button>
       </div>
 
-      {trace && (
-        <div className="px-3 pb-3">
-          <div className="flex items-center gap-2">
-            <StatusIcon status={trace.status} />
-            <KindIcon kind={trace.kind} className="text-muted-foreground" />
-            <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{trace.label}</span>
-            {trace.latencyMs > 0 && <Pill>{fmtMs(trace.latencyMs)}</Pill>}
-          </div>
-          {trace.detail && <Markdownish text={trace.detail} className="mt-2" />}
-        </div>
-      )}
+      {trace && <TraceStepDetails trace={trace} />}
 
       <Tabs value={drawer.tab} onValueChange={(v) => setDrawer({ tab: v as DrawerTab })} className="flex min-h-0 flex-1 flex-col">
         <TabsList className="mx-3 mt-3 grid grid-cols-3">
@@ -87,7 +78,11 @@ function TabBody({ items, focusId }: { items: Evidence[]; focusId: string | null
 }
 
 function Code({ children }: { children: string }) {
-  return <pre className="overflow-x-auto rounded border border-border bg-code p-2.5 font-mono text-[11px] leading-relaxed">{children}</pre>;
+  return (
+    <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-code p-2.5 font-mono text-[11px] leading-relaxed">
+      {children}
+    </pre>
+  );
 }
 
 function SqlView({ ev }: { ev: SqlEvidence }) {
@@ -122,7 +117,7 @@ function SqlView({ ev }: { ev: SqlEvidence }) {
           <summary className="cursor-pointer text-xs font-medium">XBRL metric definitions</summary>
           <div className="mt-2 space-y-2">
             {ev.definitions.map((d) => <div key={d.tag}><div className="break-all font-mono text-[10.5px] text-brand">{d.tag}</div><p className="mt-0.5 text-xs text-muted-foreground">{d.definition}</p></div>)}
-            <p className="text-[10.5px] text-muted-foreground">USD figures shown in millions. Illustrative demo records.</p>
+            <p className="text-[10.5px] text-muted-foreground">USD figures shown per filing UOM.</p>
           </div>
         </details>
       )}
@@ -184,21 +179,73 @@ function TextView({ ev }: { ev: TextEvidence }) {
 }
 
 function WebView({ ev }: { ev: WebEvidence }) {
+  const scraped = (ev.scrapedPages ?? []).filter((p) => p.success && p.markdown);
   return (
-    <>
-      <div className="flex items-center justify-between">
-        <span className="text-[12px] font-medium">{ev.title}</span>
-        <Pill>{fmtMs(ev.latencyMs)}</Pill>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className="min-w-0 truncate text-[12px] font-medium">{ev.title}</span>
+        {ev.latencyMs > 0 && <Pill>{fmtMs(ev.latencyMs)}</Pill>}
       </div>
-      <div className="font-mono text-[11px] text-muted-foreground">query: {ev.query}</div>
-      {ev.results.map((r) => (
-        <div key={r.url} className="rounded border border-border bg-card p-2.5">
-          <div className="flex items-start gap-1 text-[12.5px] font-medium">{r.title}<ExternalLink className="mt-0.5 size-3 shrink-0 text-muted-foreground" /></div>
-          <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{r.publisher} · {r.date}</div>
-          <p className="mt-1 text-[12px] text-muted-foreground">{r.snippet}</p>
+      {ev.query && (
+        <div className="rounded border border-border bg-surface px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">
+          query: <span className="text-foreground">{ev.query}</span>
         </div>
-      ))}
-    </>
+      )}
+      <div className="space-y-2">
+        {ev.results.map((r, i) => {
+          const meta = [r.publisher, r.date].filter(Boolean).join(" · ");
+          return (
+            <div key={r.url || i} className="space-y-1 rounded-md border border-border bg-card p-2.5">
+              {r.url ? (
+                <a
+                  href={r.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-start justify-between gap-1.5 text-[12.5px] font-medium text-foreground hover:text-brand"
+                >
+                  <span className="leading-snug">{r.title}</span>
+                  <ExternalLink className="mt-0.5 size-3 shrink-0 text-muted-foreground" />
+                </a>
+              ) : (
+                <div className="text-[12.5px] font-medium">{r.title}</div>
+              )}
+              {meta && <div className="font-mono text-[10px] text-muted-foreground">{meta}</div>}
+              {r.snippet && <p className="text-[12px] leading-relaxed text-muted-foreground">{r.snippet}</p>}
+            </div>
+          );
+        })}
+      </div>
+
+      {scraped.length > 0 && (
+        <div className="space-y-2 pt-1">
+          <div className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+            Scraped content ({scraped.length})
+          </div>
+          {scraped.map((page, i) => (
+            <details key={page.url || i} className="rounded-md border border-border bg-card p-2.5">
+              <summary className="flex cursor-pointer items-center justify-between gap-2 text-[12px] font-medium text-foreground">
+                <span className="min-w-0 truncate">{page.title || page.url}</span>
+                {page.url && (
+                  <a
+                    href={page.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => e.stopPropagation()}
+                    className="shrink-0 text-muted-foreground hover:text-brand"
+                    aria-label="Open scraped page"
+                  >
+                    <ExternalLink className="size-3" />
+                  </a>
+                )}
+              </summary>
+              <div className="mt-2 max-h-72 overflow-y-auto border-t border-border/60 pt-2">
+                <MarkdownContent text={page.markdown.slice(0, 4000)} className="space-y-2 text-[12px]" />
+              </div>
+            </details>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -222,6 +269,86 @@ function PythonView({ ev }: { ev: PythonEvidence }) {
       </div>
       <div className="rounded border border-hit/40 bg-hit/10 p-2 font-mono text-[11px]"><span className="text-hit">result</span> {ev.result}</div>
     </>
+  );
+}
+
+function formatMetaValue(val: unknown): string {
+  if (val === null || val === undefined) return "—";
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  if (typeof val === "number") return val.toLocaleString();
+  if (typeof val === "string") return val;
+  if (Array.isArray(val)) return `${val.length} item${val.length === 1 ? "" : "s"}`;
+  if (typeof val === "object") return `${Object.keys(val as Record<string, unknown>).length} field(s)`;
+  return String(val);
+}
+
+function humanizeKey(key: string): string {
+  return key
+    .replace(/_/g, " ")
+    .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function TraceStepDetails({ trace }: { trace: import("@/lib/sim/types").TraceEvent }) {
+  const statusTone =
+    trace.status === "ok" ? "hit" : trace.status === "running" ? "brand" : trace.status === "warn" ? "amber" : "neg";
+  const statusLabel =
+    trace.rawStatus ?? (trace.status === "running" ? "started" : trace.status === "error" ? "failed" : trace.status === "warn" ? "waiting" : "done");
+
+  const metaEntries = Object.entries(trace.meta ?? {}).filter(
+    ([k, v]) => k !== "node" && k !== "status" && v !== undefined && v !== null && v !== "",
+  );
+
+  return (
+    <div className="mx-3 mb-2 space-y-2 rounded-lg border border-border bg-surface p-3">
+      <div className="flex items-center gap-2">
+        <StatusIcon status={trace.status} />
+        <KindIcon kind={trace.kind} className="text-muted-foreground" />
+        <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{trace.label}</span>
+        <Pill tone={statusTone}>{statusLabel}</Pill>
+      </div>
+
+      {trace.detail && <Markdownish text={trace.detail} />}
+
+      <div className="overflow-hidden rounded-md border border-border bg-card">
+        <table className="tnum w-full text-[11.5px]">
+          <tbody className="divide-y divide-border/60">
+            <tr>
+              <td className="w-32 px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">Status</td>
+              <td className="px-2.5 py-1.5 font-medium capitalize text-foreground">{statusLabel}</td>
+            </tr>
+            <tr>
+              <td className="w-32 px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">Duration</td>
+              <td className="px-2.5 py-1.5 font-mono text-foreground">
+                {trace.status === "running" ? "Running…" : trace.latencyMs > 0 ? fmtMs(trace.latencyMs) : "< 10ms"}
+              </td>
+            </tr>
+            {typeof trace.meta?.node === "string" && (
+              <tr>
+                <td className="w-32 px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">Agent node</td>
+                <td className="px-2.5 py-1.5 font-mono text-brand">{trace.meta.node}</td>
+              </tr>
+            )}
+            {metaEntries.map(([key, value]) => (
+              <tr key={key}>
+                <td className="w-32 px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">{humanizeKey(key)}</td>
+                <td className="break-words px-2.5 py-1.5 font-mono text-[11px] text-foreground">{formatMetaValue(value)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {trace.meta && (
+        <details className="text-[11px]">
+          <summary className="cursor-pointer font-mono text-[10.5px] text-muted-foreground hover:text-foreground">
+            Raw event payload
+          </summary>
+          <pre className="mt-1.5 max-h-40 overflow-auto rounded border border-border bg-code p-2 font-mono text-[10px] leading-relaxed text-muted-foreground">
+            {JSON.stringify(trace.meta, null, 2)}
+          </pre>
+        </details>
+      )}
+    </div>
   );
 }
 

@@ -24,14 +24,30 @@ Multi-agent financial research assistant. Analysts query SEC EDGAR data (SUB, NU
 src/
   api/
     app.py              # create_app() factory, lifespan, CORS, router registration
-    routers/            # one file per resource (users, sessions, messages, approvals, events, tool_calls)
+    routers/            # one file per resource (users, sessions, messages, approvals, events, tool_calls, chat)
     schemas/            # Pydantic request/response models
+  config/
+    settings.py         # Pydantic BaseSettings (.env, local storage paths, model names, Daytona, Ateve, Crawl4AI, SQL limits)
+    prompts/            # SYSTEM_PROMPT per agent (dissect, labeler, planner, orchestrator, executor, curator)
+  core/
+    agents/             # 7 pluggable LangGraph StateGraph subgraphs (dissect, labeler, cache_matcher, planner, orchestrator, executor, curator)
+    harness/            # HarnessState/Input/Output, build_harness_graph(), open_harness_graph(), 3 HITL interrupt gates
+    tools/              # cache_tool, code_execute_tool, memory_tool, sql_tool, web_search_tool, build_tool_registry()
   crud/                 # thin CRUD functions — one file per model
   db/
     session.py          # engine, SessionLocal, Base, get_db()
     init_db.py          # init_db() — creates app tables on startup (checkfirst=True)
   lib/
+    llm.py              # ModelRouter (ChatGoogleGenerativeAI, GEMINI_API_KEY fallback, thinking_budget)
     security.py         # hash_password / verify_password (passlib/bcrypt)
+    sql.py              # StructuredQuerySpec, SqlRecipe, allowlisted parameterized query builder & executor
+    web_search.py       # AteveSearchClient (AsyncAteve wrapper)
+    web_scrape.py       # Crawl4AIScrapeClient (Crawl4AI Cloud REST wrapper)
+    sandbox/            # async BaseSandboxEngine, SandboxResult, DaytonaEngine (Daytona v2, ephemeral per-call)
+    storage/
+      cache.py          # Mem0 AsyncMemory + Qdrant local + FastEmbed (BAAI/bge-small-en-v1.5, 384d)
+      checkpoint.py     # LangGraph AsyncSqliteSaver / SqliteSaver + CheckpointerManager (WAL)
+      memory.py         # LangGraph AsyncSqliteStore / SqliteStore + MemoryStoreManager (WAL)
   model/
     enums.py            # MessageRole, ApprovalStatus, EventType, ToolCallStatus
     user.py             # users table
@@ -46,13 +62,18 @@ src/
 
 ---
 
-## Database
+## Database & Local Storage
 
-- **Connection:** `DATABASE_URL` from `.env` → `postgresql+psycopg2://...@pg-sf-loans.orb.local:5432/finqa`
-- **App tables** (auto-created on startup): `users`, `sessions`, `messages`, `approvals`, `events`, `tool_calls`
-- **SEC EDGAR tables** (pre-existing, never touched by `init_db`): `sub`, `tag`, `num`, `pre`
-- All app PKs are `UUID`. Timestamps are `DateTime(timezone=True)`. JSON blobs are `JSONB`.
-- Same `Base` and same DB for both app and EDGAR tables.
+- **PostgreSQL (`DATABASE_URL`):** `postgresql+psycopg2://...@pg-sf-loans.orb.local:5432/finqa`
+  - **App tables** (auto-created on startup): `users`, `sessions`, `messages`, `approvals`, `events`, `tool_calls`
+  - **SEC EDGAR tables** (pre-existing, never touched by `init_db`): `sub`, `tag`, `num`, `pre`
+  - All app PKs are `UUID`. Timestamps are `DateTime(timezone=True)`. JSON blobs are `JSONB`.
+- **Local storage (`.storage/`, gitignored):**
+  - LangGraph checkpointer: `.storage/langgraph/checkpoints.sqlite`
+  - LangGraph store: `.storage/langgraph/memory.sqlite`
+  - Qdrant vector store: `.storage/qdrant` (collection `finqa_semantic_cache`)
+  - Mem0 dir & history: `.storage/mem0` (`MEM0_TELEMETRY=false`)
+  - FastEmbed model cache: `.storage/fastembed` (`BAAI/bge-small-en-v1.5`, 384 dims, threshold `0.85`)
 
 ---
 
@@ -68,6 +89,7 @@ Base prefix: `/api/v1`
 | Approvals | `routers/approvals.py` | `/api/v1/sessions/{session_id}/approvals` |
 | Events | `routers/events.py` | `/api/v1/sessions/{session_id}/events` |
 | ToolCalls | `routers/tool_calls.py` | `/api/v1/messages/{message_id}/tool-calls` |
+| Chat | `routers/chat.py` | `/api/v1/chat` (`stream`, `resume`, `invoke`, `threads/{thread_id}`, `cache`) |
 
 ---
 
@@ -83,27 +105,44 @@ Base prefix: `/api/v1`
 - `src/lib/security.py` bcrypt helpers
 - Added deps: `uvicorn[standard]`, `passlib[bcrypt]`, `pydantic[email]`, `pydantic-settings`, `python-jose[cryptography]`
 
-### ⬜ Stage 2 — Dual-layer memory system
-- LangGraph PostgreSQL checkpointer (short-term thread memory)
-- `semantic_cache` table + cosine similarity cache lookup
-- `user_memory` table for explicit `MEMORY_WRITE` intent
+### ✅ Stage 2 — Local memory, checkpoint, cache & sandbox (complete)
+- LangGraph SQLite checkpointer (`src/lib/storage/checkpoint.py`) with `CheckpointerManager`, WAL + busy_timeout
+- LangGraph SQLite store (`src/lib/storage/memory.py`) with `MemoryStoreManager` & namespace helpers
+- Mem0 semantic cache (`src/lib/storage/cache.py`) with local Qdrant (`on_disk=True`), FastEmbed (`BAAI/bge-small-en-v1.5`), `VolatilityClass` TTLs, and `explain=True` semantic scores
+- Daytona v2 async sandbox (`src/lib/sandbox/base.py`, `src/lib/sandbox/daytona_engine.py`) with ephemeral per-call `execute()`/`exec_command()`, `upload_file`/`download_file`, and `SandboxResult`
+- Added deps: `langgraph-checkpoint-sqlite`, `fastembed`, `aiosqlite`, `daytona>=2.8.0`, `mem0ai`, `langchain-qdrant`, `langchain-google-genai`
 
-### ⬜ Stage 3 — Financial ontology layer
-- `ontology_concepts` table (XBRL tag mappings)
-- SQL generation rules (YAML/JSON injected into SQL agent)
-- SIC sector taxonomy + 8-K incident keyword mapping
+### ✅ Agents layer (complete, 2026-12-22)
+All 7 pluggable LangGraph `StateGraph` subgraphs implemented with `get_stream_writer()` events and `src/config/prompts/`:
+- `dissect`: atomic splitting with `priority` (1 = highest) and `depends_on`
+- `labeler`: parallel `Send` classification (`fresh` | `follow_up` | `remember` | `unclear`)
+- `cache_matcher`: parallel `Send` semantic cache lookup (preserves `remember`/`unclear` fragments via passthrough and handles empty fragment lists)
+- `planner`: decides `use_cache` per fragment with `plan_summary`
+- `orchestrator`: builds sequential `execution_waves` of parallel `TaskSpec`s with `ActionType` and tool assignments
+- `executor`: wave-by-wave parallel `Send` execution (`use_cache`, `memory_write`, `ask_clarification`, pluggable `tool_registry`, LLM fallback with `pending_tool` + `proposed_query`)
+- `curator`: grounded synthesis with `answer`, `citations`, `chart_payload`, `follow_up_suggestions`, `cacheable_fragment_ids`, and merged `active_context`
 
-### ⬜ Stage 4 — LangGraph DAG orchestration
-- Wire existing agents into StateGraph
-- `get_stream_writer()` custom SSE events per node
-- Parallel wave execution (`asyncio.gather`)
+### ✅ Harness Graph & HITL Interrupts (complete, 2026-12-22)
+- `src/core/harness/state.py`: `InterruptStage`, `HarnessInput`, `HarnessOutput`, `HarnessState` (`history` persisted via `operator.add`, `active_context` merged across turns, per-turn fields reset in `prepare_turn`)
+- `src/core/harness/graph.py`: stitches all 7 agent subgraphs with `prepare_turn`, `cache_write`, `finalize_turn`, and 3 side-effect-free `interrupt()` gates (`before_planner_gate`, `after_planner_gate`, `before_executor_gate`) that resume in place via `Command(resume=...)`
+- Factories: `build_harness_graph(...)` and `open_harness_graph(...)` (wires `CheckpointerManager`, `MemoryStoreManager`, and default `build_tool_registry(store=store)`)
+- Fixed `cache_matcher` passthrough bug (no longer drops `remember`/`unclear` fragments)
 
-### ⬜ Stage 5 — API gateway & streaming
-- `POST /api/v1/chat/stream` — SSE via `StreamingResponse`
-- `GET /api/v1/threads/{thread_id}/history`
-- `GET /api/v1/evidence/{adsh}/{tag}`
-- `DELETE /api/v1/cache`
-- Heartbeat, disconnect cancellation, seq IDs
+### ✅ Lib Implementations & Tools Layer (complete, 2026-12-22)
+- `src/lib/sql.py`: allowlisted, parameterized read-only query builder with recipes (`company_lookup`, `filing_facts`, `statement_lines`, `metric_timeseries`, `custom`), `LIMIT` clamping, and 10s `statement_timeout`
+- `src/lib/web_search.py`: `AteveSearchClient` (`ateve.AsyncAteve`)
+- `src/lib/web_scrape.py`: `Crawl4AIScrapeClient` (Crawl4AI Cloud REST API; reads `CRAWL4AI_API_KEY` with fallback to `CRAWL2AI_API_KEY`)
+- `src/core/tools/`: `sql_tool`, `code_execute_tool` (DaytonaEngine + retry), `web_search_tool` (Ateve + conditional Crawl4AI scrape), `cache_tool`, `memory_tool`, and `build_tool_registry()` mapping both `ActionType` values and tool names
+- Added deps: `ateve`, `httpx`
+
+### ✅ FastAPI Harness Gateway & SSE Streaming (complete, 2026-12-22)
+- `src/api/schemas/chat.py`: `ChatRequest`, `ChatResumeRequest`, `ChatStateResponse`
+- `src/api/routers/chat.py`: `POST /api/v1/chat/stream` (SSE: `start`, `progress`, `interrupt`, `complete`, `error`), `POST /api/v1/chat/resume`, `POST /api/v1/chat/invoke`, `GET /api/v1/chat/threads/{thread_id}`, `DELETE /api/v1/chat/cache`
+- `src/api/app.py`: manages `CheckpointerManager`, `MemoryStoreManager`, `harness_graph`, and `SemanticCache.close()` in lifespan; fixed duplicate `/` route handler name
+
+### ⬜ Remaining — Ontology & Token Optimization
+- Financial ontology layer & ontology tool (XBRL tag mappings, SQL join/period rules, SIC & 8-K taxonomy)
+- Token usage optimization across agents
 
 ---
 

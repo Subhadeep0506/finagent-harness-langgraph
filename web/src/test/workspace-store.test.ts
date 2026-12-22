@@ -23,9 +23,12 @@ describe("context file uploads and memory updates", () => {
 
   it("updates saved memory definitions in place", () => {
     const prev = useStore.getState().memory;
-    const first = prev[0];
-    if (!first) throw new Error("Expected seeded memory entry");
-    useStore.getState().setMemory(prev.map((m) => (m.id === first.id ? { ...m, text: "FCF = CFO − Capex" } : m)));
+    useStore.getState().setMemory([{ id: "m1", text: "Net Debt = Total Debt − Cash" }]);
+    const first = useStore.getState().memory[0];
+    if (!first) throw new Error("Expected memory entry");
+    useStore.getState().setMemory(
+      useStore.getState().memory.map((m) => (m.id === first.id ? { ...m, text: "FCF = CFO − Capex" } : m)),
+    );
     expect(useStore.getState().memory[0]?.text).toBe("FCF = CFO − Capex");
     useStore.getState().setMemory(prev);
   });

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { CalendarRange, ChevronsLeft, ChevronsRight, MessageSquareText, Plus, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
@@ -147,7 +148,7 @@ export function LeftRail() {
 
 function Logo({ small }: { small?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center gap-2">
+    <Link to="/" className="flex min-w-0 items-center gap-2 transition-opacity hover:opacity-85">
       <div className="grid size-7 shrink-0 place-items-center rounded bg-brand font-mono text-sm font-bold text-brand-foreground">P</div>
       {!small && (
         <div className="min-w-0 leading-tight">
@@ -155,6 +156,6 @@ function Logo({ small }: { small?: boolean }) {
           <div className="truncate font-mono text-[9.5px] text-muted-foreground">SEC research agent</div>
         </div>
       )}
-    </div>
+    </Link>
   );
 }

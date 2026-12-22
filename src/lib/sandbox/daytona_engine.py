@@ -78,8 +78,13 @@ class DaytonaEngine(BaseSandboxEngine):
     ) -> None:
         if isinstance(source, bytes):
             await sandbox.fs.write_bytes(remote_path, source)
-        else:
-            await sandbox.fs.upload_file(Path(source), remote_path)
+            return
+        if len(source) <= 255 and "\n" not in source:
+            candidate = Path(source)
+            if candidate.exists() and candidate.is_file():
+                await sandbox.fs.upload_file(candidate, remote_path)
+                return
+        await sandbox.fs.write_bytes(remote_path, source.encode("utf-8"))
 
     async def _download_from_sandbox(
         self,
