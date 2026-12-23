@@ -1,0 +1,46 @@
+joins:
+  - tables: [sub, num]
+    condition: sub.adsh = num.adsh
+    note: Primary filing-to-fact join for numeric disclosures.
+  - tables: [num, tag]
+    condition: num.tag = tag.tag AND num.version = tag.version
+    note: Join for human-readable tlabel, iord, crdr, and documentation.
+  - tables: [sub, pre]
+    condition: sub.adsh = pre.adsh
+    note: Join for presentation statement ordering (BS, IS, CF, EQ).
+  - tables: [num, pre]
+    condition: num.adsh = pre.adsh AND num.tag = pre.tag AND num.version = pre.version
+    note: Join to preserve filing statement labels (plabel) and line order.
+
+dimension_filters:
+  - column: num.segments
+    rule: IS NULL
+    reason: Restrict to consolidated parent entity totals unless user asks for segment breakdowns.
+  - column: num.coreg
+    rule: IS NULL
+    reason: Exclude subsidiary co-registrants unless explicitly requested.
+
+period_rules:
+  annual_duration_qtrs: 4
+  quarterly_duration_qtrs: 1
+  instant_balance_sheet_qtrs: 0
+  guidelines:
+    - Use qtrs = 4 for annual income statement and cash flow metrics (10-K).
+    - Use qtrs = 1 for single-quarter income statement and cash flow metrics (10-Q).
+    - Use qtrs = 0 for point-in-time balance sheet metrics (Cash, Debt, Assets, Liabilities, Equity).
+    - Never sum four quarterly snapshots (qtrs = 0 or qtrs = 1) into a fake annual balance sheet value.
+
+entity_matching:
+  prefer_column: sub.cik
+  name_column: sub.name
+  guidelines:
+    - Prefer sub.cik when available in active_context or upstream results.
+    - When using sub.name ILIKE, omit punctuation and legal suffixes (Inc., Corp., LLC, Co., Ltd.) and use e.g. '%APPLE%'.
+
+value_rules:
+  default_uom: USD
+  eps_uom: USD/shares
+  shares_uom: shares
+  guidelines:
+    - Filter num.uom appropriately (USD for monetary values, USD/shares for EPS, shares for share counts).
+    - Order time-series results by sub.fy ASC, num.ddate ASC; order latest lookups by num.ddate DESC.

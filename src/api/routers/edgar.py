@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session as DBSession
 
 from src.api.schemas.edgar import EdgarCompany, EdgarFiltersResponse
 from src.db.session import get_db
+from src.lib.tickers import ciks_for_ticker_query, ticker_for_cik
 
 router = APIRouter(prefix="/edgar", tags=["EDGAR"])
 
@@ -16,35 +17,62 @@ def search_companies(
 ):
     term = q.strip()
     if term:
+        ticker_ciks = ciks_for_ticker_query(term, limit=limit)
+        params: dict[str, object] = {
+            "pattern": f"%{term}%",
+            "cik_pattern": f"%{term}%",
+            "limit": limit,
+        }
+        ticker_clause = ""
+        if ticker_ciks:
+            placeholders = []
+            for idx, cik_val in enumerate(ticker_ciks):
+                key = f"tcik_{idx}"
+                params[key] = cik_val
+                placeholders.append(f":{key}")
+            ticker_clause = f" OR cik IN ({', '.join(placeholders)})"
+
         stmt = text(
-            """
-            SELECT DISTINCT ON (cik) cik, name, sic
-            FROM sub
-            WHERE cik IS NOT NULL
-              AND name IS NOT NULL
-              AND (name ILIKE :pattern OR CAST(cik AS TEXT) LIKE :cik_pattern)
-            ORDER BY cik, filed DESC NULLS LAST
+            f"""
+            SELECT cik, name, sic
+            FROM (
+                SELECT cik, name, sic,
+                       ROW_NUMBER() OVER (PARTITION BY cik ORDER BY filed DESC) AS rn
+                FROM sub
+                WHERE cik IS NOT NULL
+                  AND name IS NOT NULL
+                  AND (LOWER(name) LIKE LOWER(:pattern) OR CAST(cik AS TEXT) LIKE :cik_pattern{ticker_clause})
+            ) ranked
+            WHERE rn = 1
+            ORDER BY cik ASC
             LIMIT :limit
             """
         )
-        rows = db.execute(
-            stmt,
-            {"pattern": f"%{term}%", "cik_pattern": f"%{term}%", "limit": limit},
-        ).fetchall()
+        rows = db.execute(stmt, params).fetchall()
     else:
         stmt = text(
             """
-            SELECT DISTINCT ON (cik) cik, name, sic
-            FROM sub
-            WHERE cik IS NOT NULL AND name IS NOT NULL
-            ORDER BY cik, filed DESC NULLS LAST
+            SELECT cik, name, sic
+            FROM (
+                SELECT cik, name, sic,
+                       ROW_NUMBER() OVER (PARTITION BY cik ORDER BY filed DESC) AS rn
+                FROM sub
+                WHERE cik IS NOT NULL AND name IS NOT NULL
+            ) ranked
+            WHERE rn = 1
+            ORDER BY cik ASC
             LIMIT :limit
             """
         )
         rows = db.execute(stmt, {"limit": limit}).fetchall()
 
     return [
-        EdgarCompany(cik=str(row.cik).zfill(10), name=row.name, sic=row.sic)
+        EdgarCompany(
+            cik=str(row.cik).zfill(10),
+            name=row.name,
+            sic=row.sic,
+            ticker=ticker_for_cik(row.cik),
+        )
         for row in rows
     ]
 

@@ -30,8 +30,10 @@ export function ConfirmDeleteDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {subject}?</AlertDialogTitle>
           <AlertDialogDescription className="leading-relaxed">
-            <span className="font-medium text-foreground">“{itemName}”</span> will be permanently removed.
-            {subject === "session" ? " Its messages and evidence will also be deleted." : ""} This action cannot be undone.
+            <span className="font-medium text-foreground">“{itemName}”</span> will be permanently
+            removed.
+            {subject === "session" ? " Its messages and evidence will also be deleted." : ""} This
+            action cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2 sm:space-x-0">

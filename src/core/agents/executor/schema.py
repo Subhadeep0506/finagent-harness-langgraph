@@ -38,6 +38,9 @@ class ExecutorInput(TypedDict):
     query: NotRequired[str]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
 
 
 class ExecutorOutputState(TypedDict):
@@ -50,6 +53,9 @@ class ExecutorState(TypedDict):
     query: NotRequired[str]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
     current_wave_index: NotRequired[int]
     raw_results: Annotated[list[dict[str, Any]], operator.add]
     execution_results: NotRequired[list[dict[str, Any]]]
@@ -64,3 +70,6 @@ class ExecutorWorkerState(TypedDict):
     query: str
     history: list[dict[str, Any]]
     active_context: dict[str, Any]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]

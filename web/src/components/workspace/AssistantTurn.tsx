@@ -1,6 +1,17 @@
-import { ChevronDown, ChevronRight, ClipboardCheck, Lock, Square } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardCheck, Lock, Sparkles, Square } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip as RTooltip, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip as RTooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -10,6 +21,7 @@ import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
 import { Delta, INTENT_LABEL, KindIcon, Pill, StatusIcon, fmtMs } from "./bits";
+import { LiveChart } from "./LiveChart";
 import { MarkdownContent } from "./MarkdownContent";
 
 const PHASE_LABEL: Record<Phase, string> = {
@@ -30,7 +42,7 @@ export function AssistantTurn({
 }: {
   m: AssistantMessage;
   threadId: string;
-  onFollowUp?: (question: string) => void;
+  onFollowUp?: ((question: string) => void) | undefined;
 }) {
   const live = m.phase !== "done" && m.phase !== "stopped";
   const [open, setOpen] = useState(live);
@@ -46,13 +58,26 @@ export function AssistantTurn({
       <TraceAccordion m={m} open={open} onToggle={() => setOpen((o) => !o)} live={live} />
       {(m.text || m.response) && <ResponseCard m={m} threadId={threadId} onFollowUp={onFollowUp} />}
       {m.phase === "stopped" && !m.text && (
-        <p className="flex items-center gap-2 text-sm text-muted-foreground"><Square className="size-3.5" />Run stopped before an answer was written.</p>
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Square className="size-3.5" />
+          Run stopped before an answer was written.
+        </p>
       )}
     </div>
   );
 }
 
-function TraceAccordion({ m, open, onToggle, live }: { m: AssistantMessage; open: boolean; onToggle: () => void; live: boolean }) {
+function TraceAccordion({
+  m,
+  open,
+  onToggle,
+  live,
+}: {
+  m: AssistantMessage;
+  open: boolean;
+  onToggle: () => void;
+  live: boolean;
+}) {
   const openEvidence = useStore((s) => s.openEvidence);
   const drawer = useStore((s) => s.drawer);
   const hits = Object.values(m.cache).filter((c) => c === "hit").length;
@@ -60,8 +85,18 @@ function TraceAccordion({ m, open, onToggle, live }: { m: AssistantMessage; open
 
   return (
     <div className="rounded-md border border-border bg-card">
-      <Button variant="plain" size="plain" onClick={onToggle} className="flex w-full items-center gap-2 px-3 py-2 text-left" aria-expanded={open}>
-        {open ? <ChevronDown className="size-4 text-muted-foreground" /> : <ChevronRight className="size-4 text-muted-foreground" />}
+      <Button
+        variant="plain"
+        size="plain"
+        onClick={onToggle}
+        className="flex w-full items-center gap-2 px-3 py-2 text-left"
+        aria-expanded={open}
+      >
+        {open ? (
+          <ChevronDown className="size-4 text-muted-foreground" />
+        ) : (
+          <ChevronRight className="size-4 text-muted-foreground" />
+        )}
         <span className="text-[13px] font-medium">Execution trace</span>
         <Pill tone={live ? "brand" : m.phase === "stopped" ? "neg" : "slate"}>
           {live && <span className="size-1.5 animate-pulse rounded-full bg-brand" />}
@@ -70,7 +105,11 @@ function TraceAccordion({ m, open, onToggle, live }: { m: AssistantMessage; open
         <span className="ml-auto flex items-center gap-1.5">
           {m.trace.length > 0 && <Pill>{m.trace.length} steps</Pill>}
           {hits > 0 && <Pill tone="hit">{hits} cached</Pill>}
-          {warns > 0 && <Pill tone="amber">{warns} warning{warns > 1 ? "s" : ""}</Pill>}
+          {warns > 0 && (
+            <Pill tone="amber">
+              {warns} warning{warns > 1 ? "s" : ""}
+            </Pill>
+          )}
           {m.totalMs > 0 && <Pill>{fmtMs(m.totalMs)}</Pill>}
         </span>
       </Button>
@@ -84,7 +123,9 @@ function TraceAccordion({ m, open, onToggle, live }: { m: AssistantMessage; open
                 const c = m.cache[f.id];
                 return (
                   <span key={f.id} className="inline-flex items-center gap-1" title={f.text}>
-                    <Pill tone="slate">Fragment {i + 1}: {INTENT_LABEL[f.intent]}</Pill>
+                    <Pill tone="slate">
+                      Fragment {i + 1}: {INTENT_LABEL[f.intent]}
+                    </Pill>
                     {c === "hit" && <Pill tone="hit">Cache Hit</Pill>}
                     {c === "miss" && <Pill tone="amber">Cache Miss → Querying DB</Pill>}
                   </span>
@@ -98,23 +139,53 @@ function TraceAccordion({ m, open, onToggle, live }: { m: AssistantMessage; open
               const selected = drawer.open && drawer.traceId === t.id && drawer.messageId === m.id;
               return (
                 <li key={t.id}>
-                  <Button variant="plain" size="plain"
-                    onClick={() => openEvidence({ evidenceId: t.evidenceId ?? null, traceId: t.id, messageId: m.id })}
-                    className={cn("grid w-full grid-cols-[16px_16px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded px-1.5 py-1 text-left text-[12.5px] hover:bg-accent", selected && "bg-accent ring-1 ring-brand/50")}
+                  <Button
+                    variant="plain"
+                    size="plain"
+                    onClick={() =>
+                      openEvidence({
+                        evidenceId: t.evidenceId ?? null,
+                        traceId: t.id,
+                        messageId: m.id,
+                      })
+                    }
+                    className={cn(
+                      "grid w-full grid-cols-[16px_16px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded px-1.5 py-1 text-left text-[12.5px] hover:bg-accent",
+                      selected && "bg-accent ring-1 ring-brand/50",
+                    )}
                   >
                     <StatusIcon status={t.status} />
                     <KindIcon kind={t.kind} className="text-muted-foreground" />
-                    <span className={cn("truncate", t.status === "warn" && "text-warn", t.status === "error" && "text-negative")}>{t.label}</span>
-                    <span className={cn(
-                      "font-mono text-[10px] uppercase tracking-wide",
-                      t.status === "running" && "text-brand",
-                      t.status === "ok" && "text-hit",
-                      t.status === "warn" && "text-warn",
-                      t.status === "error" && "text-negative",
-                    )}>
-                      {t.rawStatus ?? (t.status === "running" ? "started" : t.status === "error" ? "failed" : t.status === "warn" ? "waiting" : "done")}
+                    <span
+                      className={cn(
+                        "truncate",
+                        t.status === "warn" && "text-warn",
+                        t.status === "error" && "text-negative",
+                      )}
+                    >
+                      {t.label}
                     </span>
-                    <span className="tnum min-w-[44px] text-right font-mono text-[11px] text-muted-foreground">{t.status === "running" ? "…" : t.latencyMs ? fmtMs(t.latencyMs) : ""}</span>
+                    <span
+                      className={cn(
+                        "font-mono text-[10px] uppercase tracking-wide",
+                        t.status === "running" && "text-brand",
+                        t.status === "ok" && "text-hit",
+                        t.status === "warn" && "text-warn",
+                        t.status === "error" && "text-negative",
+                      )}
+                    >
+                      {t.rawStatus ??
+                        (t.status === "running"
+                          ? "started"
+                          : t.status === "error"
+                            ? "failed"
+                            : t.status === "warn"
+                              ? "waiting"
+                              : "done")}
+                    </span>
+                    <span className="tnum min-w-11 text-right font-mono text-[11px] text-muted-foreground">
+                      {t.status === "running" ? "…" : t.latencyMs ? fmtMs(t.latencyMs) : ""}
+                    </span>
                   </Button>
                 </li>
               );
@@ -131,7 +202,10 @@ function DagBar({ m }: { m: AssistantMessage }) {
   const byId = Object.fromEntries(m.dagNodes.map((n) => [n.id, n]));
   const waves: string[][] = [["n1"], ["n2", "n3"], ["n4"]];
   return (
-    <div className="flex items-center gap-2 overflow-x-auto rounded bg-surface px-2 py-2" aria-label="DAG progress">
+    <div
+      className="flex items-center gap-2 overflow-x-auto rounded bg-surface px-2 py-2"
+      aria-label="DAG progress"
+    >
       {waves.map((w, wi) => (
         <div key={wi} className="contents">
           {wi > 0 && <span className="font-mono text-xs text-muted-foreground">──▶</span>}
@@ -170,7 +244,7 @@ function ResponseCard({
 }: {
   m: AssistantMessage;
   threadId: string;
-  onFollowUp?: (question: string) => void;
+  onFollowUp?: ((question: string) => void) | undefined;
 }) {
   const openEvidence = useStore((s) => s.openEvidence);
   const logApprovals = useStore((s) => s.logApprovals);
@@ -217,14 +291,25 @@ function ResponseCard({
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
           <h3 className="text-sm font-semibold">{r.title}</h3>
           <div className="flex items-center gap-1.5">
-            {m.citationsVerified ? <Pill tone="hit">SQL Verified</Pill> : <Pill tone="amber"><Lock className="size-2.5" />Verifying citations</Pill>}
-            {r.citations.some((c) => c.label.includes("8-K")) && <Pill tone="amber">8-K Incident</Pill>}
+            {m.citationsVerified ? (
+              <Pill tone="hit">SQL Verified</Pill>
+            ) : (
+              <Pill tone="amber">
+                <Lock className="size-2.5" />
+                Verifying citations
+              </Pill>
+            )}
+            {r.citations.some((c) => c.label.includes("8-K")) && (
+              <Pill tone="amber">8-K Incident</Pill>
+            )}
           </div>
         </header>
       )}
       <div className="px-4 py-3">
         <MarkdownContent text={m.text} renderCitation={renderCitation} />
-        {streaming && <span className="animate-caret ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 bg-brand" />}
+        {streaming && (
+          <span className="animate-caret ml-0.5 inline-block h-4 w-1.5 translate-y-0.5 bg-brand" />
+        )}
       </div>
       {!r && m.chartPayload && <LiveChart payload={m.chartPayload} />}
 
@@ -234,9 +319,15 @@ function ResponseCard({
             <table className="tnum w-full border-collapse font-mono text-[12.5px]">
               <thead>
                 <tr className="border-b border-border text-left text-[11px] font-normal text-muted-foreground">
-                  <th className="w-8 py-1.5"><span className="sr-only">Select</span></th>
+                  <th className="w-8 py-1.5">
+                    <span className="sr-only">Select</span>
+                  </th>
                   <th className="py-1.5 font-normal">Company</th>
-                  {r.columns.map((c) => <th key={c.label} className="py-1.5 text-right font-normal">{c.label}</th>)}
+                  {r.columns.map((c) => (
+                    <th key={c.label} className="py-1.5 text-right font-normal">
+                      {c.label}
+                    </th>
+                  ))}
                   <th className="py-1.5 text-right font-normal">{r.deltaLabel}</th>
                   <th className="py-1.5 pl-4 font-normal">{r.seriesLabel}</th>
                 </tr>
@@ -250,19 +341,39 @@ function ResponseCard({
                         <Checkbox
                           aria-label={`Select ${row.ticker}`}
                           checked={selected.includes(row.id)}
-                          onCheckedChange={(v) => setSelected((s) => (v ? [...s, row.id] : s.filter((x) => x !== row.id)))}
+                          onCheckedChange={(v) =>
+                            setSelected((s) => (v ? [...s, row.id] : s.filter((x) => x !== row.id)))
+                          }
                         />
                       </td>
                       <td className="py-1.5">
                         <span className="font-semibold text-brand">{row.ticker}</span>
-                        <span className="ml-2 inline-block max-w-32 truncate align-bottom font-sans text-[12px] text-muted-foreground" title={row.name}>{row.name}</span>
-                        {logged && <ClipboardCheck className="ml-1.5 inline size-3.5 text-hit" aria-label="Approved" />}
+                        <span
+                          className="ml-2 inline-block max-w-32 truncate align-bottom font-sans text-[12px] text-muted-foreground"
+                          title={row.name}
+                        >
+                          {row.name}
+                        </span>
+                        {logged && (
+                          <ClipboardCheck
+                            className="ml-1.5 inline size-3.5 text-hit"
+                            aria-label="Approved"
+                          />
+                        )}
                       </td>
                       {row.values.map((v, i) => (
-                        <td key={i} className="py-1.5 text-right">{r.columns[i]?.label === "8-K filings" ? v : fmtValue(v, r.columns[i]?.format ?? "usd")}</td>
+                        <td key={i} className="py-1.5 text-right">
+                          {r.columns[i]?.label === "8-K filings"
+                            ? v
+                            : fmtValue(v, r.columns[i]?.format ?? "usd")}
+                        </td>
                       ))}
-                      <td className="py-1.5 text-right"><Delta value={row.delta} /></td>
-                      <td className="py-1.5 pl-4"><Sparkline data={row.series} up={row.delta >= 0} /></td>
+                      <td className="py-1.5 text-right">
+                        <Delta value={row.delta} />
+                      </td>
+                      <td className="py-1.5 pl-4">
+                        <Sparkline data={row.series} up={row.delta >= 0} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -275,14 +386,20 @@ function ResponseCard({
               size="sm"
               variant="outline"
               disabled={!selected.length || !m.citationsVerified}
-              onClick={() => { logApprovals(threadId, m.id, selected); setSelected([]); }}
+              onClick={() => {
+                logApprovals(threadId, m.id, selected);
+                setSelected([]);
+              }}
               className="gap-1.5"
             >
-              <ClipboardCheck className="size-4" />Approve & log selected{selected.length ? ` (${selected.length})` : ""}
+              <ClipboardCheck className="size-4" />
+              Approve & log selected{selected.length ? ` (${selected.length})` : ""}
             </Button>
             <div className="flex flex-wrap gap-1">
               {r.citations.map((c) => (
-                <Button variant="plain" size="plain"
+                <Button
+                  variant="plain"
+                  size="plain"
                   key={c.n}
                   disabled={!m.citationsVerified}
                   onClick={() => openEvidence({ evidenceId: c.evidenceId, messageId: m.id })}
@@ -294,10 +411,15 @@ function ResponseCard({
             </div>
             {m.approvalLog.length > 0 && (
               <details className="w-full text-[12px]">
-                <summary className="cursor-pointer text-muted-foreground">Approval log · {m.approvalLog.length} entr{m.approvalLog.length > 1 ? "ies" : "y"}</summary>
+                <summary className="cursor-pointer text-muted-foreground">
+                  Approval log · {m.approvalLog.length} entr{m.approvalLog.length > 1 ? "ies" : "y"}
+                </summary>
                 <ul className="mt-1 space-y-0.5 font-mono text-[11px]">
                   {m.approvalLog.map((a, i) => (
-                    <li key={i} className="tnum text-muted-foreground"><span className="text-hit">✓</span> {a.label} · {new Date(a.at).toLocaleString()}</li>
+                    <li key={i} className="tnum text-muted-foreground">
+                      <span className="text-hit">✓</span> {a.label} ·{" "}
+                      {new Date(a.at).toLocaleString()}
+                    </li>
                   ))}
                 </ul>
               </details>
@@ -318,7 +440,9 @@ function ResponseCard({
                   onClick={() => openEvidence({ evidenceId: ev.id, messageId: m.id })}
                   className="max-w-full min-w-0 truncate rounded border border-border bg-surface px-2 py-1 text-left font-mono text-[10.5px] text-muted-foreground hover:bg-accent hover:text-foreground"
                 >
-                  <span className="truncate">{ev.kind.toUpperCase()} · {ev.title}</span>
+                  <span className="truncate">
+                    {ev.kind.toUpperCase()} · {ev.title}
+                  </span>
                 </Button>
               ))}
               {liveCitations.map((c, idx) =>
@@ -346,21 +470,63 @@ function ResponseCard({
             </div>
           )}
           {followUps.length > 0 && onFollowUp && (
-            <div className="flex flex-wrap gap-1.5">
-              {followUps.map((q) => (
-                <Button
-                  key={q}
-                  variant="outline"
-                  size="sm"
-                  className="h-7 text-[11.5px] font-normal"
-                  onClick={() => onFollowUp(q)}
-                >
-                  {q}
-                </Button>
-              ))}
+            <div className="space-y-2 pt-1">
+              <div className="flex items-center gap-2">
+                <span className="h-px flex-1 bg-border/70" />
+                <span className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                  <Sparkles className="size-3 text-brand" />
+                  Suggested follow-ups
+                </span>
+                <span className="h-px flex-1 bg-border/70" />
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {followUps.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => onFollowUp(q)}
+                    className="group inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand/35 bg-gradient-to-r from-brand/12 via-card/80 to-hit/12 px-2.5 py-1.5 text-left text-[11.5px] font-normal text-foreground transition hover:border-brand/70 hover:from-brand/20 hover:to-hit/20"
+                  >
+                    <Sparkles className="size-3.5 shrink-0 text-brand transition group-hover:scale-110" />
+                    <span>{q}</span>
+                  </button>
+                ))}
+              </div>
             </div>
           )}
         </footer>
+      )}
+      {m.usage && m.usage.total_tokens > 0 && (
+        <div
+          className="flex flex-wrap items-center justify-end gap-2 border-t border-border/50 bg-surface/35 px-4 py-1.5 font-mono text-[10.5px] text-muted-foreground"
+          title={
+            m.usage.by_model
+              ? Object.entries(m.usage.by_model)
+                  .map(
+                    ([model, u]) =>
+                      `${model}: ${u.total_tokens.toLocaleString()} tok ($${u.estimated_cost_usd.toFixed(4)}, ${u.calls} call${u.calls === 1 ? "" : "s"})`,
+                  )
+                  .join("\n")
+              : undefined
+          }
+        >
+          <span>{m.usage.total_tokens.toLocaleString()} tok</span>
+          {(m.usage.input_tokens > 0 || m.usage.output_tokens > 0) && (
+            <span className="opacity-80">
+              ({m.usage.input_tokens.toLocaleString()} in · {m.usage.output_tokens.toLocaleString()}{" "}
+              out
+              {m.usage.thinking_tokens
+                ? ` · ${m.usage.thinking_tokens.toLocaleString()} think`
+                : ""}
+              )
+            </span>
+          )}
+          {m.usage.estimated_cost_usd > 0 && (
+            <span className="font-medium text-foreground">
+              ${m.usage.estimated_cost_usd.toFixed(m.usage.estimated_cost_usd < 0.01 ? 5 : 4)}
+            </span>
+          )}
+        </div>
       )}
     </article>
   );
@@ -373,50 +539,53 @@ function Sparkline({ data, up }: { data: number[]; up: boolean }) {
   if (!hydrated) return <div className="h-6 w-[88px]" />;
   return (
     <LineChart width={88} height={24} data={pts}>
-      <Line type="monotone" dataKey="v" dot={false} strokeWidth={1.5} stroke={up ? "var(--positive)" : "var(--negative)"} isAnimationActive={false} />
+      <Line
+        type="monotone"
+        dataKey="v"
+        dot={false}
+        strokeWidth={1.5}
+        stroke={up ? "var(--positive)" : "var(--negative)"}
+        isAnimationActive={false}
+      />
     </LineChart>
   );
 }
 
-function LiveChart({ payload }: { payload: Record<string, unknown> }) {
-  const title = typeof payload.title === "string" ? payload.title : "";
-  const initialType = payload.chart_type === "line" ? "line" : "bar";
-  const [mode, setMode] = useState<"bar" | "line">(initialType);
-  const xKey = typeof payload.x_key === "string" && payload.x_key ? payload.x_key : "period";
-  const unit = typeof payload.unit === "string" ? payload.unit : "";
-  const series = Array.isArray(payload.series)
-    ? (payload.series as Array<{ key: string; label?: string }>).filter((s) => s && s.key)
-    : [];
-  const data = Array.isArray(payload.data)
-    ? (payload.data as Array<Record<string, unknown>>)
-    : [];
-  const table = payload.table as { columns?: string[]; rows?: (string | number)[][] } | undefined;
-
-  if (data.length === 0 || series.length === 0) return null;
-
-  const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-  const fmtNum = (v: number) => `${v.toLocaleString(undefined, { maximumFractionDigits: 2 })}${unit ? ` ${unit}` : ""}`;
-
+function TrendChart({ m }: { m: AssistantMessage }) {
+  const r = m.response;
+  const [mode, setMode] = useState<"bar" | "line">("bar");
+  if (!r) return null;
+  const data = r.quarters.map((q, i) => ({
+    q,
+    ...Object.fromEntries(r.rows.map((row) => [row.ticker, row.series[i] ?? 0])),
+  }));
+  const colors = [
+    "var(--chart-1)",
+    "var(--chart-2)",
+    "var(--chart-3)",
+    "var(--chart-4)",
+    "var(--chart-5)",
+  ];
   const common = [
     <CartesianGrid key="grid" stroke="var(--border)" strokeDasharray="2 4" vertical={false} />,
     <XAxis
       key="x"
-      dataKey={xKey}
+      dataKey="q"
       tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }}
       axisLine={false}
       tickLine={false}
     />,
     <YAxis
       key="y"
-      width={68}
-      tickFormatter={(v: number) => `${v.toLocaleString()}${unit ? unit : ""}`}
+      tickFormatter={(v: number) => fmtUsd(v)}
+      width={56}
       tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }}
       axisLine={false}
       tickLine={false}
     />,
     <RTooltip
       key="tooltip"
-      formatter={(v: number) => fmtNum(v)}
+      formatter={(v: number) => fmtUsd(v)}
       contentStyle={{
         background: "var(--popover)",
         border: "1px solid var(--border)",
@@ -429,11 +598,10 @@ function LiveChart({ payload }: { payload: Record<string, unknown> }) {
     />,
     <Legend key="legend" wrapperStyle={{ fontSize: 11, fontFamily: "var(--font-mono)" }} />,
   ];
-
   return (
-    <div className="space-y-3 border-t border-border/60 px-4 py-3">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-medium text-foreground">{title || "Visualization"}</span>
+    <div className="px-4 pb-3">
+      <div className="mb-1 flex items-center justify-between">
+        <span className="text-[11px] text-muted-foreground">{r.seriesLabel}</span>
         <div className="flex gap-1">
           {(["bar", "line"] as const).map((k) => (
             <Button
@@ -443,7 +611,9 @@ function LiveChart({ payload }: { payload: Record<string, unknown> }) {
               onClick={() => setMode(k)}
               className={cn(
                 "rounded px-1.5 py-0.5 font-mono text-[10.5px] capitalize",
-                mode === k ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+                mode === k
+                  ? "bg-secondary text-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
             >
               {k}
@@ -451,18 +621,16 @@ function LiveChart({ payload }: { payload: Record<string, unknown> }) {
           ))}
         </div>
       </div>
-
-      <div className="h-52">
+      <div className="h-44">
         <ResponsiveContainer width="100%" height="100%">
           {mode === "bar" ? (
             <BarChart data={data}>
               {common}
-              {series.map((s, i) => (
+              {r.rows.map((row, i) => (
                 <Bar
-                  key={s.key}
-                  dataKey={s.key}
-                  name={s.label || s.key}
-                  fill={colors[i % colors.length]}
+                  key={row.ticker}
+                  dataKey={row.ticker}
+                  fill={colors[i % 5]}
                   radius={[2, 2, 0, 0]}
                   isAnimationActive={false}
                 />
@@ -471,81 +639,17 @@ function LiveChart({ payload }: { payload: Record<string, unknown> }) {
           ) : (
             <LineChart data={data}>
               {common}
-              {series.map((s, i) => (
+              {r.rows.map((row, i) => (
                 <Line
-                  key={s.key}
-                  dataKey={s.key}
-                  name={s.label || s.key}
-                  stroke={colors[i % colors.length]}
+                  key={row.ticker}
+                  dataKey={row.ticker}
+                  stroke={colors[i % 5]}
                   strokeWidth={2}
-                  dot={{ r: 3 }}
+                  dot={{ r: 2 }}
                   isAnimationActive={false}
                 />
               ))}
             </LineChart>
-          )}
-        </ResponsiveContainer>
-      </div>
-
-      {table?.columns && table.rows && table.rows.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-border">
-          <table className="tnum w-full border-collapse font-mono text-[11.5px]">
-            <thead className="bg-surface">
-              <tr>
-                {table.columns.map((c) => (
-                  <th key={c} className="border-b border-border px-2.5 py-1.5 text-left font-medium text-muted-foreground">
-                    {c}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {table.rows.map((r, ri) => (
-                <tr key={ri}>
-                  {r.map((cell, ci) => (
-                    <td key={ci} className="px-2.5 py-1 text-foreground">
-                      {typeof cell === "number" ? cell.toLocaleString() : cell}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function TrendChart({ m }: { m: AssistantMessage }) {
-  const r = m.response;
-  const [mode, setMode] = useState<"bar" | "line">("bar");
-  if (!r) return null;
-  const data = r.quarters.map((q, i) => ({ q, ...Object.fromEntries(r.rows.map((row) => [row.ticker, row.series[i] ?? 0])) }));
-  const colors = ["var(--chart-1)", "var(--chart-2)", "var(--chart-3)", "var(--chart-4)", "var(--chart-5)"];
-  const common = [
-      <CartesianGrid key="grid" stroke="var(--border)" strokeDasharray="2 4" vertical={false} />,
-      <XAxis key="x" dataKey="q" tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />,
-      <YAxis key="y" tickFormatter={(v: number) => fmtUsd(v)} width={56} tick={{ fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-mono)" }} axisLine={false} tickLine={false} />,
-      <RTooltip key="tooltip" formatter={(v: number) => fmtUsd(v)} contentStyle={{ background: "var(--popover)", border: "1px solid var(--border)", borderRadius: 6, fontSize: 12, fontFamily: "var(--font-mono)" }} labelStyle={{ color: "var(--foreground)" }} cursor={{ fill: "var(--accent)" }} />,
-      <Legend key="legend" wrapperStyle={{ fontSize: 11, fontFamily: "var(--font-mono)" }} />,
-  ];
-  return (
-    <div className="px-4 pb-3">
-      <div className="mb-1 flex items-center justify-between">
-        <span className="text-[11px] text-muted-foreground">{r.seriesLabel}</span>
-        <div className="flex gap-1">
-          {(["bar", "line"] as const).map((k) => (
-            <Button variant="plain" size="plain" key={k} onClick={() => setMode(k)} className={cn("rounded px-1.5 py-0.5 font-mono text-[10.5px] capitalize", mode === k ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground")}>{k}</Button>
-          ))}
-        </div>
-      </div>
-      <div className="h-44">
-        <ResponsiveContainer width="100%" height="100%">
-          {mode === "bar" ? (
-            <BarChart data={data}>{common}{r.rows.map((row, i) => <Bar key={row.ticker} dataKey={row.ticker} fill={colors[i % 5]} radius={[2, 2, 0, 0]} isAnimationActive={false} />)}</BarChart>
-          ) : (
-            <LineChart data={data}>{common}{r.rows.map((row, i) => <Line key={row.ticker} dataKey={row.ticker} stroke={colors[i % 5]} strokeWidth={2} dot={{ r: 2 }} isAnimationActive={false} />)}</LineChart>
           )}
         </ResponsiveContainer>
       </div>

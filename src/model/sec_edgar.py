@@ -64,10 +64,13 @@ class Tag(Base):
     doc: Mapped[str | None] = mapped_column(Text)
 
 
+_SQLITE_PK = BigInteger().with_variant(Integer(), "sqlite")
+
+
 class Num(Base):
     __tablename__ = "num"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(_SQLITE_PK, primary_key=True, autoincrement=True)
     adsh: Mapped[str] = mapped_column(Text, nullable=False)
     tag: Mapped[str] = mapped_column(Text, nullable=False)
     version: Mapped[str] = mapped_column(Text, nullable=False)
@@ -88,7 +91,7 @@ class Num(Base):
 class Pre(Base):
     __tablename__ = "pre"
 
-    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    id: Mapped[int] = mapped_column(_SQLITE_PK, primary_key=True, autoincrement=True)
     adsh: Mapped[str] = mapped_column(Text, nullable=False)
     report: Mapped[int] = mapped_column(Integer, nullable=False)
     line: Mapped[int] = mapped_column(Integer, nullable=False)

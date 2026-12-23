@@ -14,7 +14,13 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { BackendInterrupt, GatedTask } from "@/lib/api/types";
@@ -32,12 +38,7 @@ export function HitlModal() {
   if (!pending) return null;
 
   if (pending.interrupt) {
-    return (
-      <BackendInterruptModal
-        interrupt={pending.interrupt}
-        onResolve={pending.resolve}
-      />
-    );
+    return <BackendInterruptModal interrupt={pending.interrupt} onResolve={pending.resolve} />;
   }
 
   const req = pending.request;
@@ -63,7 +64,12 @@ export function HitlModal() {
         </DialogHeader>
         <div className="grid gap-2">
           {req.options.map((o) => (
-            <Button key={o} variant="outline" className="justify-start font-mono text-xs" onClick={() => answer(o)}>
+            <Button
+              key={o}
+              variant="outline"
+              className="justify-start font-mono text-xs"
+              onClick={() => answer(o)}
+            >
               {o}
             </Button>
           ))}
@@ -75,7 +81,12 @@ export function HitlModal() {
             if (text.trim()) answer(text.trim());
           }}
         >
-          <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Or type your answer…" aria-label="Your answer" />
+          <Input
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Or type your answer…"
+            aria-label="Your answer"
+          />
           <Button type="submit" disabled={!text.trim()}>
             Reply
           </Button>
@@ -227,7 +238,9 @@ function ClarificationForm({
                       className={cn(
                         "mt-0.5 grid size-4 shrink-0 place-items-center border",
                         isMulti ? "rounded-[4px]" : "rounded-full",
-                        active ? "border-brand bg-brand text-brand-foreground" : "border-muted-foreground/40",
+                        active
+                          ? "border-brand bg-brand text-brand-foreground"
+                          : "border-muted-foreground/40",
                       )}
                     >
                       {active && <Check className="size-2.5 stroke-[3]" />}
@@ -278,12 +291,22 @@ function ClarificationForm({
             Back
           </Button>
           {isLast ? (
-            <Button size="sm" disabled={!hasAnswer} onClick={submitAll} className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90">
+            <Button
+              size="sm"
+              disabled={!hasAnswer}
+              onClick={submitAll}
+              className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90"
+            >
               <Check className="size-3.5" />
               Submit answers
             </Button>
           ) : (
-            <Button size="sm" disabled={!hasAnswer} onClick={() => setStep((s) => s + 1)} className="gap-1">
+            <Button
+              size="sm"
+              disabled={!hasAnswer}
+              onClick={() => setStep((s) => s + 1)}
+              className="gap-1"
+            >
               Next
               <ChevronRight className="size-4" />
             </Button>
@@ -330,7 +353,8 @@ function PlanReviewForm({
           <DialogHeader className="mt-1 space-y-1 text-left">
             <DialogTitle className="text-[16px]">Review retrieval plan</DialogTitle>
             <DialogDescription className="text-[12.5px]">
-              {interrupt.plan_summary || "Choose whether each sub-question should use cache, fetch fresh data, or be skipped."}
+              {interrupt.plan_summary ||
+                "Choose whether each sub-question should use cache, fetch fresh data, or be skipped."}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -344,7 +368,9 @@ function PlanReviewForm({
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10.5px] font-semibold text-brand">{fid}</span>
+                      <span className="font-mono text-[10.5px] font-semibold text-brand">
+                        {fid}
+                      </span>
                       {fp.label && (
                         <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
                           {fp.label}
@@ -449,9 +475,7 @@ function ExecutionApprovalForm({
     setFeedback("");
   }, [interrupt]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const selectedIds = tasks
-    .map((t, i) => t.fragment_id ?? `t${i}`)
-    .filter((fid) => checked[fid]);
+  const selectedIds = tasks.map((t, i) => t.fragment_id ?? `t${i}`).filter((fid) => checked[fid]);
 
   const submitApprove = () => {
     const query_overrides: Record<string, string> = {};
@@ -485,7 +509,8 @@ function ExecutionApprovalForm({
           <DialogHeader className="mt-1 space-y-1 text-left">
             <DialogTitle className="text-[16px]">Approve tools to run</DialogTitle>
             <DialogDescription className="text-[12.5px]">
-              {interrupt.strategy_summary || "Review, edit, or uncheck individual tasks before the agent executes them."}
+              {interrupt.strategy_summary ||
+                "Review, edit, or uncheck individual tasks before the agent executes them."}
             </DialogDescription>
           </DialogHeader>
         </div>
@@ -512,7 +537,9 @@ function ExecutionApprovalForm({
                   <div className="min-w-0 flex-1 space-y-1.5">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ActionIcon action={t.action} />
-                      <span className="font-mono text-[11.5px] font-semibold text-foreground">{t.action}</span>
+                      <span className="font-mono text-[11.5px] font-semibold text-foreground">
+                        {t.action}
+                      </span>
                       <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
                         wave {t.wave ?? 1}
                       </span>
@@ -522,7 +549,10 @@ function ExecutionApprovalForm({
                         </span>
                       )}
                       {(t.tools ?? []).map((tool) => (
-                        <span key={tool} className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
+                        <span
+                          key={tool}
+                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground"
+                        >
                           {tool}
                         </span>
                       ))}

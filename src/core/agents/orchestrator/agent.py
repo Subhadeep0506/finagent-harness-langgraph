@@ -1,14 +1,13 @@
-import asyncio
-from datetime import date
 import json
-import time
+import logging
 from typing import Any
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, SystemMessage
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from sqlalchemy import text
+from pydantic import ValidationError
 
 from src.config.prompts.orchestrator import SYSTEM_PROMPT
 from src.config.settings import settings
@@ -19,35 +18,10 @@ from src.core.agents.orchestrator.schema import (
     OrchestratorOutputState,
     OrchestratorState,
 )
-from src.db.session import SessionLocal
 from src.lib.llm import ModelRouter
+from src.lib.temporal import format_temporal_header, get_latest_db_filing_date
 
-_DB_LATEST_CACHE: dict[str, Any] = {"value": None, "fetched_at": 0.0}
-_DB_LATEST_TTL_SEC = 600.0
-
-
-def _fetch_latest_filing_date_sync() -> str | None:
-    try:
-        with SessionLocal() as db:
-            val = db.execute(text("SELECT MAX(filed) FROM sub")).scalar()
-        if not val:
-            return None
-        s = str(val).strip()
-        if len(s) == 8 and s.isdigit():
-            return f"{s[:4]}-{s[4:6]}-{s[6:8]}"
-        return s
-    except Exception:
-        return None
-
-
-async def _get_latest_filing_date() -> str | None:
-    now = time.monotonic()
-    if _DB_LATEST_CACHE["fetched_at"] and (now - _DB_LATEST_CACHE["fetched_at"]) < _DB_LATEST_TTL_SEC:
-        return _DB_LATEST_CACHE["value"]
-    val = await asyncio.to_thread(_fetch_latest_filing_date_sync)
-    _DB_LATEST_CACHE["value"] = val
-    _DB_LATEST_CACHE["fetched_at"] = now
-    return val
+logger = logging.getLogger(__name__)
 
 
 def _format_orchestrator_input(
@@ -55,9 +29,7 @@ def _format_orchestrator_input(
     *,
     latest_db_filing: str | None = None,
 ) -> str:
-    parts: list[str] = [f"Current date: {date.today().isoformat()}"]
-    if latest_db_filing:
-        parts.append(f"Latest SEC filing date in DB: {latest_db_filing}")
+    parts: list[str] = [format_temporal_header(state, latest_db_filing_date=latest_db_filing)]
     if state.get("query"):
         parts.append(f"User query:\n{state['query']}")
     fragments = state.get("fragments") or []
@@ -165,22 +137,39 @@ async def orchestrator_node(state: OrchestratorState) -> OrchestratorOutputState
         writer({"node": "orchestrator", "status": "completed", "wave_count": 0})
         return {"execution_waves": [], "strategy_summary": "No fragments to execute."}
 
-    latest_db_filing = await _get_latest_filing_date()
+    latest_db_filing = state.get("latest_db_filing_date") or await get_latest_db_filing_date()
+    messages = [
+        SystemMessage(content=SYSTEM_PROMPT),
+        HumanMessage(content=_format_orchestrator_input(state, latest_db_filing=latest_db_filing)),
+    ]
 
-    llm = ModelRouter().call(
-        model_name=settings.default_model,
-        temperature=0.0,
-        max_tokens=4096,
-        thinking=True,
-    )
-    structured_llm = llm.with_structured_output(OrchestratorOutput)
+    result: OrchestratorOutput | None = None
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        use_thinking = attempt == 0
+        llm = ModelRouter().call(
+            model_name=settings.default_model,
+            temperature=0.0,
+            max_tokens=8192,
+            thinking=use_thinking,
+            thinking_complexity="low" if use_thinking else None,
+        )
+        structured_llm = llm.with_structured_output(OrchestratorOutput)
+        try:
+            result = await structured_llm.ainvoke(messages)
+            break
+        except (OutputParserException, ValidationError) as exc:
+            last_exc = exc
+            logger.warning(
+                "Orchestrator parse error on attempt %d (thinking=%s): %s",
+                attempt + 1,
+                use_thinking,
+                exc,
+            )
 
-    result: OrchestratorOutput = await structured_llm.ainvoke(
-        [
-            SystemMessage(content=SYSTEM_PROMPT),
-            HumanMessage(content=_format_orchestrator_input(state, latest_db_filing=latest_db_filing)),
-        ]
-    )
+    if result is None:
+        assert last_exc is not None
+        raise last_exc
 
     waves: list[dict[str, Any]] = [
         wave.model_dump(mode="json")

@@ -40,7 +40,10 @@ function renderInline(
       );
     } else if (token.startsWith("`") && token.endsWith("`")) {
       parts.push(
-        <code key={key} className="rounded bg-code px-1 py-0.5 font-mono text-[12px] text-foreground">
+        <code
+          key={key}
+          className="rounded bg-code px-1 py-0.5 font-mono text-[12px] text-foreground"
+        >
           {token.slice(1, -1)}
         </code>,
       );

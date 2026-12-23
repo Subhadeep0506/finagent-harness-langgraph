@@ -79,9 +79,15 @@ export function useRunner() {
                   t.status === "running" || t.status === "warn"
                     ? {
                         ...t,
-                        status: (frame.data.status === "aborted" ? "error" : "ok") as "ok" | "error",
+                        status: (frame.data.status === "aborted" ? "error" : "ok") as
+                          "ok" | "error",
                         rawStatus: frame.data.status === "aborted" ? "failed" : "done",
-                        latencyMs: t.latencyMs > 0 ? t.latencyMs : t.startedAt ? Math.max(0, now - t.startedAt) : 0,
+                        latencyMs:
+                          t.latencyMs > 0
+                            ? t.latencyMs
+                            : t.startedAt
+                              ? Math.max(0, now - t.startedAt)
+                              : 0,
                       }
                     : t,
                 )
@@ -105,7 +111,12 @@ export function useRunner() {
                         ...t,
                         status: "error" as const,
                         rawStatus: "failed",
-                        latencyMs: t.latencyMs > 0 ? t.latencyMs : t.startedAt ? Math.max(0, now - t.startedAt) : 0,
+                        latencyMs:
+                          t.latencyMs > 0
+                            ? t.latencyMs
+                            : t.startedAt
+                              ? Math.max(0, now - t.startedAt)
+                              : 0,
                       }
                     : t,
                 )
@@ -180,7 +191,12 @@ export function useRunner() {
                     ...t,
                     status: "error" as const,
                     rawStatus: "failed",
-                    latencyMs: t.latencyMs > 0 ? t.latencyMs : t.startedAt ? Math.max(0, now - t.startedAt) : 0,
+                    latencyMs:
+                      t.latencyMs > 0
+                        ? t.latencyMs
+                        : t.startedAt
+                          ? Math.max(0, now - t.startedAt)
+                          : 0,
                   }
                 : t,
             ),
@@ -197,7 +213,9 @@ export function useRunner() {
               latencyMs: 0,
               status: "error",
               rawStatus: "failed",
-              meta: { error: error instanceof Error ? error.message : "Failed to reach backend API" },
+              meta: {
+                error: error instanceof Error ? error.message : "Failed to reach backend API",
+              },
             },
           });
         }

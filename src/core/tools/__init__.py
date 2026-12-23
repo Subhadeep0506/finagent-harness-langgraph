@@ -5,6 +5,7 @@ from src.core.agents.orchestrator.schema import ActionType
 from src.core.tools.cache_tool import cache_tool
 from src.core.tools.code_execute_tool import code_execute_tool
 from src.core.tools.memory_tool import make_memory_tool
+from src.core.tools.ontology_tool import ontology_tool
 from src.core.tools.sql_tool import sql_tool
 from src.core.tools.web_search_tool import web_search_tool
 
@@ -17,9 +18,11 @@ def build_tool_registry(*, store: BaseStore | None = None) -> dict[str, ToolHand
         ActionType.PYTHON_MATH.value: code_execute_tool,
         ActionType.WEB_SEARCH.value: web_search_tool,
         ActionType.USE_CACHE.value: cache_tool,
+        ActionType.ONTOLOGY_LOOKUP.value: ontology_tool,
         ActionType.MEMORY_WRITE.value: mem_handler,
         "sql_tool": sql_tool,
         "rag_tool": sql_tool,
+        "ontology_tool": ontology_tool,
         "code_execute_tool": code_execute_tool,
         "web_search_tool": web_search_tool,
         "web_scrape_tool": web_search_tool,
@@ -38,6 +41,7 @@ __all__ = [
     "cache_tool",
     "code_execute_tool",
     "make_memory_tool",
+    "ontology_tool",
     "sql_tool",
     "web_search_tool",
 ]

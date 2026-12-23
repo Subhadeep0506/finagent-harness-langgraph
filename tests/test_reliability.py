@@ -1,0 +1,205 @@
+import asyncio
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from langchain_core.exceptions import OutputParserException
+
+from src.api.routers.memory import router as memory_router
+from src.core.agents.curator.agent import _enforce_grounding_guard
+from src.core.agents.orchestrator.agent import orchestrator_node
+from src.core.agents.orchestrator.schema import OrchestratorOutput
+from src.core.harness.graph import prepare_turn_node
+from src.core.tools.code_execute_tool import _curate_sandbox_result
+from src.lib.storage.memory import MemoryStoreManager
+from src.lib.temporal import build_temporal_context, format_temporal_header
+from src.lib.tickers import ciks_for_ticker_query, search_tickers, ticker_for_cik
+
+
+class TestTemporalContext(unittest.TestCase):
+    def test_build_and_format_temporal_context(self) -> None:
+        ctx = build_temporal_context(
+            {"current_date": "2026-12-23", "current_year": 2026, "latest_db_filing_date": "2025-11-15"}
+        )
+        self.assertEqual(ctx["current_date"], "2026-12-23")
+        self.assertEqual(ctx["current_year"], 2026)
+        self.assertEqual(ctx["latest_db_filing_date"], "2025-11-15")
+        header = format_temporal_header(ctx)
+        self.assertIn("2026-12-23", header)
+        self.assertIn("2025-11-15", header)
+
+    def test_prepare_turn_sets_temporal_fields(self) -> None:
+        with (
+            patch(
+                "src.core.harness.graph.get_latest_db_filing_date",
+                new=AsyncMock(return_value="2025-10-31"),
+            ),
+            patch("src.core.harness.graph.get_stream_writer", return_value=lambda _x: None),
+        ):
+            out = asyncio.run(prepare_turn_node({"query": "Apple revenue", "active_context": {}, "history": []}))
+        self.assertIn("current_date", out)
+        self.assertIn("current_year", out)
+        self.assertEqual(out["latest_db_filing_date"], "2025-10-31")
+
+
+class TestOrchestratorRetryAndCuratorGuard(unittest.TestCase):
+    def test_orchestrator_retries_on_output_parser_exception(self) -> None:
+        calls: list[dict] = []
+        valid_out = OrchestratorOutput(
+            requires_computation=False,
+            requires_live_web=False,
+            execution_waves=[],
+            strategy_summary="ok",
+        )
+
+        class _FakeRouter:
+            def call(self, **kwargs):
+                calls.append(kwargs)
+                mock_llm = MagicMock()
+                mock_struct = AsyncMock()
+                if len(calls) == 1:
+                    mock_struct.ainvoke.side_effect = OutputParserException("bad json")
+                else:
+                    mock_struct.ainvoke.return_value = valid_out
+                mock_llm.with_structured_output.return_value = mock_struct
+                return mock_llm
+
+        with (
+            patch("src.core.agents.orchestrator.agent.ModelRouter", _FakeRouter),
+            patch("src.core.agents.orchestrator.agent.get_stream_writer", return_value=lambda _x: None),
+        ):
+            res = asyncio.run(
+                orchestrator_node(
+                    {
+                        "query": "test",
+                        "fragments": [{"fragment_id": "f1", "query": "test"}],
+                        "current_date": "2026-12-23",
+                        "current_year": 2026,
+                        "latest_db_filing_date": "2025-10-31",
+                    }
+                )
+            )
+
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(calls[0]["max_tokens"], 8192)
+        self.assertTrue(calls[0]["thinking"])
+        self.assertEqual(calls[0]["thinking_complexity"], "low")
+        self.assertFalse(calls[1]["thinking"])
+        self.assertEqual(res["strategy_summary"], "ok")
+
+    def test_curator_guard_strips_sec_edgar_on_zero_rows(self) -> None:
+        citations = [
+            {"id": 1, "source": "sec_edgar", "adsh": "0001"},
+            {"id": 2, "source": "web_search", "snippet": "news"},
+        ]
+        chart = {"title": "Stale chart", "data": [{"period": "FY2023", "rev": 100}]}
+        exec_results = [
+            {"action": "sql_query", "status": "success", "output": {"row_count": 0, "rows": []}}
+        ]
+        cleaned_cits, cleaned_chart = _enforce_grounding_guard(citations, chart, exec_results)
+        self.assertEqual(len(cleaned_cits), 1)
+        self.assertEqual(cleaned_cits[0]["source"], "web_search")
+        self.assertIsNone(cleaned_chart)
+
+    def test_curator_guard_preserves_when_sql_has_rows(self) -> None:
+        citations = [{"id": 1, "source": "sec_edgar", "adsh": "0001"}]
+        chart = {"title": "Valid", "data": [{"period": "FY2023", "rev": 100}]}
+        exec_results = [
+            {"action": "sql_query", "status": "success", "output": {"row_count": 1, "rows": [{"value": 100}]}}
+        ]
+        cleaned_cits, cleaned_chart = _enforce_grounding_guard(citations, chart, exec_results)
+        self.assertEqual(cleaned_cits, citations)
+        self.assertEqual(cleaned_chart, chart)
+
+
+class TestTickersAndDaytonaMeta(unittest.TestCase):
+    def test_ticker_lookup(self) -> None:
+        matches = search_tickers("@aapl")
+        self.assertTrue(matches)
+        self.assertEqual(matches[0]["ticker"], "AAPL")
+        self.assertEqual(matches[0]["cik"], "0000320193")
+        self.assertEqual(ticker_for_cik(320193), "AAPL")
+        self.assertIn(1045810, ciks_for_ticker_query("NVDA"))
+
+    def test_daytona_metadata_included_in_sandbox_result(self) -> None:
+        res = _curate_sandbox_result(
+            code="print('{}')",
+            explanation="ok",
+            stdout="{}",
+            stderr="",
+            error=None,
+            exit_code=0,
+            timed_out=False,
+            latency_ms=420,
+            sandbox_id="sbx-12345",
+        )
+        out = res["output"]
+        self.assertEqual(out["sandbox_id"], "sbx-12345")
+        self.assertEqual(out["exit_code"], 0)
+        self.assertFalse(out["timed_out"])
+        self.assertEqual(out["latency_ms"], 420)
+
+
+class TestMemoryApiRouter(unittest.TestCase):
+    def test_notes_and_context_files_crud(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            db_path = str(Path(tmpdir) / "memory.sqlite")
+            mgr = MemoryStoreManager(db_path=db_path)
+
+            from contextlib import asynccontextmanager
+
+            @asynccontextmanager
+            async def lifespan(app: FastAPI):
+                await mgr.open()
+                app.state.memory_store_manager = mgr
+                try:
+                    yield
+                finally:
+                    await mgr.close()
+
+            app = FastAPI(lifespan=lifespan)
+            app.include_router(memory_router, prefix="/api/v1")
+
+            with TestClient(app) as client:
+                r = client.post("/api/v1/memory/notes", json={"user_id": "u1", "text": "Use diluted EPS"})
+                self.assertEqual(r.status_code, 201)
+                note_id = r.json()["id"]
+
+                r = client.get("/api/v1/memory/notes?user_id=u1")
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(len(r.json()), 1)
+
+                r = client.patch(
+                    f"/api/v1/memory/notes/{note_id}",
+                    json={"user_id": "u1", "text": "Always use diluted EPS"},
+                )
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r.json()["text"], "Always use diluted EPS")
+
+                r = client.post(
+                    "/api/v1/memory/context-files",
+                    json={"user_id": "u1", "name": "comp_sheet.csv", "size": 2048, "type": "text/csv"},
+                )
+                self.assertEqual(r.status_code, 201)
+                file_id = r.json()["id"]
+
+                r = client.get("/api/v1/memory/context-files?user_id=u1")
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual(r.json()[0]["name"], "comp_sheet.csv")
+
+                self.assertEqual(
+                    client.delete(f"/api/v1/memory/context-files/{file_id}?user_id=u1").status_code,
+                    204,
+                )
+                self.assertEqual(
+                    client.delete(f"/api/v1/memory/notes/{note_id}?user_id=u1").status_code,
+                    204,
+                )
+                self.assertEqual(client.get("/api/v1/memory/notes?user_id=u1").json(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

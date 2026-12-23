@@ -30,6 +30,7 @@ dependencies = [
     "daytona>=2.8.0",
     "ateve>=0.4.3",
     "httpx>=0.29.0",
+    "pyyaml>=6.0.4",
 ]
 
 [tool.uv.sources]

@@ -15,9 +15,21 @@ export const COMPANIES: Company[] = [
 ];
 
 export const COMPANY_GROUPS: { label: string; tickers: string[]; keywords: RegExp }[] = [
-  { label: "Regional banks (KEY, CFG, ZION)", tickers: ["KEY", "CFG", "ZION"], keywords: /regional bank|banks/i },
-  { label: "SaaS (SNOW, DDOG, PATH)", tickers: ["SNOW", "DDOG", "PATH"], keywords: /saas|software/i },
-  { label: "Mega-cap tech (AAPL, MSFT, NVDA)", tickers: ["AAPL", "MSFT", "NVDA"], keywords: /mega.?cap|big tech/i },
+  {
+    label: "Regional banks (KEY, CFG, ZION)",
+    tickers: ["KEY", "CFG", "ZION"],
+    keywords: /regional bank|banks/i,
+  },
+  {
+    label: "SaaS (SNOW, DDOG, PATH)",
+    tickers: ["SNOW", "DDOG", "PATH"],
+    keywords: /saas|software/i,
+  },
+  {
+    label: "Mega-cap tech (AAPL, MSFT, NVDA)",
+    tickers: ["AAPL", "MSFT", "NVDA"],
+    keywords: /mega.?cap|big tech/i,
+  },
 ];
 
 export const PERIOD_OPTIONS = ["2025Q3", "2025Q2", "FY2024", "FY2023"];

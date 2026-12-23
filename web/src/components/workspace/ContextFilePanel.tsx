@@ -15,7 +15,12 @@ function formatBytes(bytes: number) {
 
 function fileExt(name: string) {
   const idx = name.lastIndexOf(".");
-  return idx > 0 ? name.slice(idx + 1).toUpperCase().slice(0, 5) : "FILE";
+  return idx > 0
+    ? name
+        .slice(idx + 1)
+        .toUpperCase()
+        .slice(0, 5)
+    : "FILE";
 }
 
 function formatUpdated(iso: string) {
@@ -26,7 +31,8 @@ function formatUpdated(iso: string) {
 
 function FileKindIcon({ name }: { name: string }) {
   const ext = fileExt(name);
-  if (ext === "CSV" || ext === "XLS" || ext === "XLSX") return <FileSpreadsheet className="size-4 shrink-0 text-hit" />;
+  if (ext === "CSV" || ext === "XLS" || ext === "XLSX")
+    return <FileSpreadsheet className="size-4 shrink-0 text-hit" />;
   if (ext === "PDF" || ext === "DOC" || ext === "DOCX" || ext === "TXT" || ext === "MD") {
     return <FileText className="size-4 shrink-0 text-brand" />;
   }
@@ -68,34 +74,58 @@ export function ContextFilePanel() {
         multiple
         className="sr-only"
         aria-label="Upload context files"
-        onChange={(e) => { ingest(e.target.files); e.target.value = ""; }}
+        onChange={(e) => {
+          ingest(e.target.files);
+          e.target.value = "";
+        }}
       />
       <input
         ref={replaceRef}
         type="file"
         className="sr-only"
         aria-label="Reupload context file"
-        onChange={(e) => { handleReplace(e.target.files); e.target.value = ""; }}
+        onChange={(e) => {
+          handleReplace(e.target.files);
+          e.target.value = "";
+        }}
       />
 
       <div
         role="button"
         tabIndex={0}
         onClick={() => uploadRef.current?.click()}
-        onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); uploadRef.current?.click(); } }}
-        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            uploadRef.current?.click();
+          }
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
         onDragLeave={() => setDragging(false)}
-        onDrop={(e) => { e.preventDefault(); setDragging(false); ingest(e.dataTransfer.files); }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          ingest(e.dataTransfer.files);
+        }}
         className={cn(
           "flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-6 text-center transition-colors",
-          dragging ? "border-brand bg-accent/70" : "border-border bg-surface hover:border-brand/60 hover:bg-accent/40",
+          dragging
+            ? "border-brand bg-accent/70"
+            : "border-border bg-surface hover:border-brand/60 hover:bg-accent/40",
         )}
       >
         <div className="mb-2.5 grid size-10 place-items-center rounded-full border border-border bg-card">
           <UploadCloud className="size-5 text-brand" />
         </div>
-        <div className="text-sm font-medium text-foreground">Drop files here or click to upload</div>
-        <p className="mt-1 text-xs text-muted-foreground">PDF, CSV, XLSX, DOCX, TXT, or Markdown filings and notes</p>
+        <div className="text-sm font-medium text-foreground">
+          Drop files here or click to upload
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">
+          PDF, CSV, XLSX, DOCX, TXT, or Markdown filings and notes
+        </p>
       </div>
 
       <div className="space-y-2">
@@ -114,7 +144,9 @@ export function ContextFilePanel() {
                 <FileKindIcon name={file.name} />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
-                    <span className="truncate text-sm font-medium text-foreground">{file.name}</span>
+                    <span className="truncate text-sm font-medium text-foreground">
+                      {file.name}
+                    </span>
                     <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
                       {fileExt(file.name)}
                     </span>
@@ -130,7 +162,10 @@ export function ContextFilePanel() {
                     size="sm"
                     className="h-7 gap-1.5 px-2 text-xs text-muted-foreground hover:text-foreground"
                     aria-label={`Reupload ${file.name}`}
-                    onClick={() => { setReplacingId(file.id); replaceRef.current?.click(); }}
+                    onClick={() => {
+                      setReplacingId(file.id);
+                      replaceRef.current?.click();
+                    }}
                   >
                     <RefreshCw className="size-3.5" />
                     Reupload
@@ -154,7 +189,9 @@ export function ContextFilePanel() {
 
       <ConfirmDeleteDialog
         open={deleting !== null}
-        onOpenChange={(open) => { if (!open) setDeleting(null); }}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
         subject="context file"
         itemName={deleting?.name ?? ""}
         onConfirm={() => {

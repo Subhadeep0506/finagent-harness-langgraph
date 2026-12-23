@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { completeToPatch, executionResultsToEvidence, formatSqlWithParams, progressToTrace } from "@/lib/api/adapter";
+import {
+  completeToPatch,
+  executionResultsToEvidence,
+  formatSqlWithParams,
+  progressToTrace,
+} from "@/lib/api/adapter";
 import { parseSseBlock } from "@/lib/api/sse";
 
 describe("SSE parser", () => {
@@ -20,7 +25,10 @@ describe("SSE parser", () => {
 
 describe("Backend adapter", () => {
   it("maps progress events to trace entries and phases", () => {
-    const mapped = progressToTrace({ node: "cache_matcher", status: "matched", fragment_id: "f1", hit_count: 2 }, 1);
+    const mapped = progressToTrace(
+      { node: "cache_matcher", status: "matched", fragment_id: "f1", hit_count: 2 },
+      1,
+    );
     expect(mapped.phase).toBe("memory");
     expect(mapped.event.kind).toBe("cache");
     expect(mapped.event.status).toBe("ok");

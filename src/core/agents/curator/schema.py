@@ -1,6 +1,19 @@
-from typing import Any, NotRequired, TypedDict
+from enum import Enum
+from typing import Any, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, Field
+
+
+class ChartType(str, Enum):
+    BAR = "bar"
+    LINE = "line"
+    STACKED_BAR = "stacked_bar"
+    AREA = "area"
+    COMPOSED = "composed"
+    PIE = "pie"
+    DONUT = "donut"
+    SCATTER = "scatter"
+    WATERFALL = "waterfall"
 
 
 class Citation(BaseModel):
@@ -14,7 +27,10 @@ class Citation(BaseModel):
 
 class ChartSeries(BaseModel):
     key: str
-    label: str
+    label: str = ""
+    axis: Literal["left", "right"] = "left"
+    render_as: Literal["bar", "line", "area"] | None = None
+    unit: str | None = None
 
 
 class ChartTable(BaseModel):
@@ -24,9 +40,13 @@ class ChartTable(BaseModel):
 
 class ChartPayload(BaseModel):
     title: str = ""
-    chart_type: str = "bar"  # "bar" | "line"
+    chart_type: ChartType = ChartType.BAR
     x_key: str = "period"
+    y_key: str | None = None
+    x_label: str = ""
+    y_label: str = ""
     unit: str = ""
+    right_unit: str = ""
     series: list[ChartSeries] = Field(default_factory=list)
     data: list[dict[str, Any]] = Field(default_factory=list)
     table: ChartTable | None = None
@@ -47,6 +67,9 @@ class CuratorInput(TypedDict):
     fragments: NotRequired[list[dict[str, Any]]]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
 
 
 class CuratorOutputState(TypedDict):
@@ -64,6 +87,9 @@ class CuratorState(TypedDict):
     fragments: NotRequired[list[dict[str, Any]]]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
     answer: NotRequired[str]
     citations: NotRequired[list[dict[str, Any]]]
     chart_payload: NotRequired[dict[str, Any] | None]

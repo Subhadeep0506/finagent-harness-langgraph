@@ -9,6 +9,7 @@ from src.api.routers import (
     chat_router,
     edgar_router,
     events_router,
+    memory_router,
     messages_router,
     sessions_router,
     tool_calls_router,
@@ -78,6 +79,7 @@ def create_app() -> FastAPI:
     app.include_router(tool_calls_router, prefix=API_V1_PREFIX)
     app.include_router(chat_router, prefix=API_V1_PREFIX)
     app.include_router(edgar_router, prefix=API_V1_PREFIX)
+    app.include_router(memory_router, prefix=API_V1_PREFIX)
 
     @app.get("/health", tags=["health"])
     async def health():

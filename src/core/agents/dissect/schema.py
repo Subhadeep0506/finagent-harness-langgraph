@@ -17,6 +17,9 @@ class DissectInput(TypedDict):
     query: str
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
 
 
 class DissectOutputState(TypedDict):
@@ -27,4 +30,7 @@ class DissectState(TypedDict):
     query: str
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
     fragments: NotRequired[list[dict[str, Any]]]

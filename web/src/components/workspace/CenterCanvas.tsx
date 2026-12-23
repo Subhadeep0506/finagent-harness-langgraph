@@ -1,4 +1,4 @@
-import { Moon, PanelRight, Sun } from "lucide-react";
+import { Bot, Moon, PanelRight, Sun, User } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -41,26 +41,43 @@ export function CenterCanvas() {
   return (
     <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-canvas">
       <div className="flex h-12 shrink-0 items-center gap-2 px-4">
-        <h1 className="min-w-0 truncate text-sm font-semibold">{thread?.title ?? "New research"}</h1>
-        <div className="flex gap-1">{thread?.tickers.map((t) => <Pill key={t}>{t}</Pill>)}</div>
+        <h1 className="min-w-0 truncate text-sm font-semibold">
+          {thread?.title ?? "New research"}
+        </h1>
+        <div className="flex gap-1">
+          {thread?.tickers.map((t) => (
+            <Pill key={t}>{t}</Pill>
+          ))}
+        </div>
         <div className="ml-auto flex shrink-0 items-center gap-1">
-          {backendError && <Pill tone="neg" >API offline</Pill>}
-          <Button variant="ghost" size="icon" aria-label="Toggle theme" onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          {backendError && <Pill tone="neg">API offline</Pill>}
+          <Button
+            variant="ghost"
+            size="icon"
+            aria-label="Toggle theme"
+            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+          >
             {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
-          <Button variant={drawer.open ? "secondary" : "ghost"} size="icon" aria-label="Toggle evidence inspector" onClick={() => setDrawer({ open: !drawer.open })}>
+          <Button
+            variant={drawer.open ? "secondary" : "ghost"}
+            size="icon"
+            aria-label="Toggle evidence inspector"
+            onClick={() => setDrawer({ open: !drawer.open })}
+          >
             <PanelRight className="size-4" />
           </Button>
         </div>
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[920px] space-y-6 px-6 py-6">
+        <div className="mx-auto max-w-[820px] space-y-6 px-6 py-6">
           {(!thread || thread.messages.length === 0) && (
             <div className="pt-16">
               <h2 className="text-2xl font-semibold tracking-tight">What are we researching?</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Type <span className="font-mono text-brand">@</span> to search companies. Every number comes with its SQL rows, footnotes, and math.
+                Type <span className="font-mono text-brand">@</span> to search companies. Every
+                number comes with its SQL rows, footnotes, and math.
               </p>
               {backendError && (
                 <p className="mt-3 rounded-md border border-negative/40 bg-negative/10 px-3 py-2 font-mono text-[12px] text-negative">
@@ -84,8 +101,8 @@ export function CenterCanvas() {
           )}
           {thread?.messages.map((m) =>
             m.role === "user" ? (
-              <div key={m.id} className="flex justify-end">
-                <div className="max-w-[80%] rounded-lg bg-secondary px-3.5 py-2 text-[14px]">
+              <div key={m.id} className="flex items-start justify-end gap-2.5">
+                <div className="max-w-[78%] rounded-xl rounded-tr-sm border border-border/60 bg-secondary px-3.5 py-2 text-[14px]">
                   {m.text.split(/(@[^\s]+)/g).map((p, i) =>
                     p.startsWith("@") ? (
                       <span key={i} className="font-mono text-brand">
@@ -101,21 +118,32 @@ export function CenterCanvas() {
                     </div>
                   )}
                 </div>
+                <span
+                  aria-label="You"
+                  className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-border bg-surface text-muted-foreground"
+                >
+                  <User className="size-3.5" />
+                </span>
               </div>
             ) : (
-              <AssistantTurn
-                key={m.id}
-                m={m}
-                threadId={thread.id}
-                onFollowUp={fillDraft}
-              />
+              <div key={m.id} className="flex items-start gap-2.5">
+                <span
+                  aria-label="Assistant"
+                  className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full border border-brand/40 bg-brand/15 text-brand"
+                >
+                  <Bot className="size-3.5" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <AssistantTurn m={m} threadId={thread.id} onFollowUp={fillDraft} />
+                </div>
+              </div>
             ),
           )}
         </div>
       </div>
 
-      <div className="shrink-0 px-6 pb-4">
-        <div className="mx-auto max-w-[920px]">
+      <div className="shrink-0 px-4 pb-4">
+        <div className="mx-auto w-full max-w-[980px]">
           <Composer
             onSend={(text, force, tags) => void send(text, force, tags)}
             onStop={stop}

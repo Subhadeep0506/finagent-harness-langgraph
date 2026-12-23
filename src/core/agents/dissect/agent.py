@@ -15,10 +15,11 @@ from src.core.agents.dissect.schema import (
     DissectState,
 )
 from src.lib.llm import ModelRouter
+from src.lib.temporal import format_temporal_header
 
 
 def _format_dissect_input(state: DissectState) -> str:
-    parts: list[str] = [f"User query:\n{state['query']}"]
+    parts: list[str] = [format_temporal_header(state), f"User query:\n{state['query']}"]
     history = state.get("history")
     if history:
         recent = history[-6:]

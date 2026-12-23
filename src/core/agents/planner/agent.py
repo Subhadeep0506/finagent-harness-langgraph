@@ -15,10 +15,11 @@ from src.core.agents.planner.schema import (
     PlannerState,
 )
 from src.lib.llm import ModelRouter
+from src.lib.temporal import format_temporal_header
 
 
 def _format_planner_input(state: PlannerState) -> str:
-    parts: list[str] = [f"User query:\n{state['query']}"]
+    parts: list[str] = [format_temporal_header(state), f"User query:\n{state['query']}"]
     fragments = state.get("fragments") or []
     if fragments:
         parts.append(f"Labeled fragments with cache results:\n{json.dumps(fragments, default=str)}")

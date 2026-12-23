@@ -56,6 +56,7 @@ def _curate_sandbox_result(
     exit_code: int,
     timed_out: bool,
     latency_ms: int,
+    sandbox_id: str = "",
 ) -> dict[str, Any]:
     parsed: Any = None
     stripped = stdout.strip()
@@ -82,6 +83,7 @@ def _curate_sandbox_result(
             "error": error,
             "code": code,
             "latency_ms": latency_ms,
+            "sandbox_id": sandbox_id,
         },
         "summary": summary,
         "citations": [{"source": "daytona_sandbox", "snippet": summary}],
@@ -108,6 +110,7 @@ async def code_execute_tool(
             exit_code=res.exit_code,
             timed_out=res.timed_out,
             latency_ms=res.latency_ms,
+            sandbox_id=res.sandbox_id,
         )
 
     last_error: str | None = None
@@ -130,4 +133,5 @@ async def code_execute_tool(
         exit_code=res.exit_code,
         timed_out=res.timed_out,
         latency_ms=res.latency_ms,
+        sandbox_id=res.sandbox_id,
     )

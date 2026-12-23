@@ -35,6 +35,9 @@ class HarnessState(TypedDict):
     active_context: dict[str, Any]
     user_id: NotRequired[str]
     scope_id: NotRequired[str]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
     require_plan_approval: NotRequired[bool]
     require_execution_approval: NotRequired[bool]
 

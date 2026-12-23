@@ -107,7 +107,10 @@ export function applyEvent(m: AssistantMessage, ev: SimEvent): AssistantMessage 
             : startedAt && ev.event.status !== "running"
               ? Math.max(0, Date.now() - startedAt)
               : prev.latencyMs;
-        const mergedMeta = prev.meta || ev.event.meta ? { ...(prev.meta ?? {}), ...(ev.event.meta ?? {}) } : undefined;
+        const mergedMeta =
+          prev.meta || ev.event.meta
+            ? { ...(prev.meta ?? {}), ...(ev.event.meta ?? {}) }
+            : undefined;
         trace[idx] = {
           ...prev,
           ...ev.event,
@@ -170,7 +173,8 @@ export function analyzePrompt(
     }
   }
   for (const g of COMPANY_GROUPS) {
-    if (g.keywords.test(prompt)) g.tickers.forEach((t) => found.set(t, required(companyByTicker(t))));
+    if (g.keywords.test(prompt))
+      g.tickers.forEach((t) => found.set(t, required(companyByTicker(t))));
   }
 
   const pronounMatch = prompt.match(/\b(their|those|them|they|these|its)\b/i);
@@ -182,7 +186,8 @@ export function analyzePrompt(
   }
 
   const filingMatch = prompt.match(/\b(10-K|10-Q|8-K)\b/i);
-  const filing = (filingMatch?.[1]?.toUpperCase() as FilingType | undefined) ??
+  const filing =
+    (filingMatch?.[1]?.toUpperCase() as FilingType | undefined) ??
     (kind === "incident" ? "8-K" : "10-Q");
 
   const period = detectPeriod(prompt) ?? (pronoun ? (ctx.periods.at(-1) ?? null) : null);
@@ -376,12 +381,36 @@ export function buildScenario(
   const tickers = ents.map((e) => e.ticker).join(", ");
   const quarters = quartersEnding(plan.period);
   const last = required(quarters.at(-1));
-  const key = `${plan.kind}|${ents.map((e) => e.ticker).sort().join(",")}|${plan.period}|${plan.filing}|${ctx.memory.join(";")}`;
+  const key = `${plan.kind}|${ents
+    .map((e) => e.ticker)
+    .sort()
+    .join(",")}|${plan.period}|${plan.filing}|${ctx.memory.join(";")}`;
 
   const fragments: Fragment[] = [
-    { id: "f1", text: `${k.f1} for ${tickers} (${plan.period}, ${plan.filing})`, intent: "STRUCTURED_SQL", dependsOn: [], cacheKey: `${key}|sql`, volatility: "IMMUTABLE_HISTORICAL" },
-    { id: "f2", text: `${k.f2} for ${tickers}`, intent: "UNSTRUCTURED_RAG", dependsOn: ["f1"], cacheKey: `${key}|rag`, volatility: plan.kind === "incident" ? "ROLLING_WINDOW" : "IMMUTABLE_HISTORICAL" },
-    { id: "f3", text: k.f3, intent: k.f3Intent, dependsOn: ["f1"], cacheKey: `${key}|f3`, volatility: k.f3Intent === "WEB_CATALYST" ? "ROLLING_WINDOW" : "IMMUTABLE_HISTORICAL" },
+    {
+      id: "f1",
+      text: `${k.f1} for ${tickers} (${plan.period}, ${plan.filing})`,
+      intent: "STRUCTURED_SQL",
+      dependsOn: [],
+      cacheKey: `${key}|sql`,
+      volatility: "IMMUTABLE_HISTORICAL",
+    },
+    {
+      id: "f2",
+      text: `${k.f2} for ${tickers}`,
+      intent: "UNSTRUCTURED_RAG",
+      dependsOn: ["f1"],
+      cacheKey: `${key}|rag`,
+      volatility: plan.kind === "incident" ? "ROLLING_WINDOW" : "IMMUTABLE_HISTORICAL",
+    },
+    {
+      id: "f3",
+      text: k.f3,
+      intent: k.f3Intent,
+      dependsOn: ["f1"],
+      cacheKey: `${key}|f3`,
+      volatility: k.f3Intent === "WEB_CATALYST" ? "ROLLING_WINDOW" : "IMMUTABLE_HISTORICAL",
+    },
   ];
   const dagNodes: DagNode[] = [
     { id: "n1", label: k.n1, dependsOn: [], fragmentId: "f1" },
@@ -419,9 +448,15 @@ export function buildScenario(
   });
 
   // ---- evidence
-  const sqlId = `ev-sql-${hash(key + "s").toString(36).slice(2, 8)}`;
-  const txtId = `ev-txt-${hash(key + "t").toString(36).slice(2, 8)}`;
-  const f3Id = `ev-f3-${hash(key + "p").toString(36).slice(2, 8)}`;
+  const sqlId = `ev-sql-${hash(key + "s")
+    .toString(36)
+    .slice(2, 8)}`;
+  const txtId = `ev-txt-${hash(key + "t")
+    .toString(36)
+    .slice(2, 8)}`;
+  const f3Id = `ev-f3-${hash(key + "p")
+    .toString(36)
+    .slice(2, 8)}`;
   const sqlLatency = ms(key + "sqlms", 1200, 3400);
   const altUser = ents[ents.length - 1];
 
@@ -429,13 +464,24 @@ export function buildScenario(
   for (const c of ents) {
     const responseRow = rows.find((r) => r.ticker === c.ticker);
     if (!responseRow) continue;
-    const secondary = plan.kind === "debt"
-      ? required(responseRow.values[0]) / required(responseRow.values[2])
-      : plan.kind === "runway" ? -required(responseRow.values[1]) : required(responseRow.values[1]);
+    const secondary =
+      plan.kind === "debt"
+        ? required(responseRow.values[0]) / required(responseRow.values[2])
+        : plan.kind === "runway"
+          ? -required(responseRow.values[1])
+          : required(responseRow.values[1]);
     sqlRows.push([adsh(c, last), c.cik, c.name, plan.filing, last, required(k.tags[1]), secondary]);
     const s = series(c, required(k.tags[0]));
     quarters.forEach((q, i) => {
-      sqlRows.push([adsh(c, q), c.cik, c.name, q.endsWith("Q4") ? "10-K" : "10-Q", q, c === altUser ? k.altTag : required(k.tags[0]), required(s[i])]);
+      sqlRows.push([
+        adsh(c, q),
+        c.cik,
+        c.name,
+        q.endsWith("Q4") ? "10-K" : "10-Q",
+        q,
+        c === altUser ? k.altTag : required(k.tags[0]),
+        required(s[i]),
+      ]);
     });
   }
   const sql: Evidence = {
@@ -454,9 +500,29 @@ WHERE  s.cik IN (${ents.map((e) => `'${e.cik}'`).join(", ")})
   AND  n.qtrs IN (0, 1) AND n.uom = 'USD'
 ORDER  BY s.cik, n.ddate;`,
     definitions: [
-      { tag: required(k.tags[0]), definition: plan.kind === "debt" ? "Noncurrent portion of long-term borrowings at the reporting date." : plan.kind === "margins" ? "Revenue recognized from contracts with customers, excluding assessed taxes." : "Cash on hand and highly liquid investments with original maturities of three months or less." },
-      { tag: k.altTag, definition: "Company-specific alternative in the ranked ontology mapping; check comparability with the primary tag." },
-      { tag: required(k.tags[1]), definition: plan.kind === "debt" ? "Equity attributable to stockholders, used as the leverage denominator." : plan.kind === "runway" ? "Operating cash flows for the quarter; negative values are cash burn." : "Second financial input used in the comparison and calculation." },
+      {
+        tag: required(k.tags[0]),
+        definition:
+          plan.kind === "debt"
+            ? "Noncurrent portion of long-term borrowings at the reporting date."
+            : plan.kind === "margins"
+              ? "Revenue recognized from contracts with customers, excluding assessed taxes."
+              : "Cash on hand and highly liquid investments with original maturities of three months or less.",
+      },
+      {
+        tag: k.altTag,
+        definition:
+          "Company-specific alternative in the ranked ontology mapping; check comparability with the primary tag.",
+      },
+      {
+        tag: required(k.tags[1]),
+        definition:
+          plan.kind === "debt"
+            ? "Equity attributable to stockholders, used as the leverage denominator."
+            : plan.kind === "runway"
+              ? "Operating cash flows for the quarter; negative values are cash burn."
+              : "Second financial input used in the comparison and calculation.",
+      },
     ],
     columns: ["adsh", "cik", "name", "form", "period", "tag", "value_musd"],
     rows: sqlRows,
@@ -465,7 +531,10 @@ ORDER  BY s.cik, n.ddate;`,
   const textEv: Evidence = {
     id: txtId,
     kind: "text",
-    title: plan.kind === "incident" ? "8-K Item 1.05 / 8.01 disclosures" : `${k.f2.replace("Retrieve ", "")}`,
+    title:
+      plan.kind === "incident"
+        ? "8-K Item 1.05 / 8.01 disclosures"
+        : `${k.f2.replace("Retrieve ", "")}`,
     source: plan.kind === "incident" ? "8-K" : "TXT",
     latencyMs: ms(key + "rag", 600, 1500),
     passages: ents.map((c, i) => {
@@ -491,9 +560,21 @@ ORDER  BY s.cik, n.ddate;`,
         company: c.name,
         ticker: c.ticker,
         adsh: adsh(c, last),
-        form: plan.kind === "incident" ? ("8-K" as const) : last.endsWith("Q4") ? ("10-K" as const) : ("10-Q" as const),
+        form:
+          plan.kind === "incident"
+            ? ("8-K" as const)
+            : last.endsWith("Q4")
+              ? ("10-K" as const)
+              : ("10-Q" as const),
         filed: filedDate(last),
-        section: plan.kind === "debt" ? "Note 9 — Borrowings" : plan.kind === "runway" ? "MD&A — Liquidity" : plan.kind === "margins" ? "MD&A — Results" : "Item 1.05",
+        section:
+          plan.kind === "debt"
+            ? "Note 9 — Borrowings"
+            : plan.kind === "runway"
+              ? "MD&A — Liquidity"
+              : plan.kind === "margins"
+                ? "MD&A — Results"
+                : "Item 1.05",
         text: body,
         highlight,
       };
@@ -509,8 +590,20 @@ ORDER  BY s.cik, n.ddate;`,
           query: `${tickers} news after ${filedDate(last)}`,
           latencyMs: ms(key + "web", 900, 2000),
           results: ents.flatMap((c, i) => [
-            { title: `${c.name} discloses security incident in 8-K, says no material impact`, url: `https://news.example.com/${c.ticker.toLowerCase()}-8k`, publisher: "Demo Wire", date: filedDate(last), snippet: `${c.name} filed a current report describing unauthorized access to internal systems; shares moved ${fmtPct(required(rows[i]).delta, true)} on the day.` },
-            { title: `Analysts weigh ${c.ticker} disclosure ahead of next quarter`, url: `https://markets.example.com/${c.ticker.toLowerCase()}-analysts`, publisher: "Example Markets", date: filedDate(last), snippet: `Analysts said the disclosed incident is unlikely to change full-year guidance.` },
+            {
+              title: `${c.name} discloses security incident in 8-K, says no material impact`,
+              url: `https://news.example.com/${c.ticker.toLowerCase()}-8k`,
+              publisher: "Demo Wire",
+              date: filedDate(last),
+              snippet: `${c.name} filed a current report describing unauthorized access to internal systems; shares moved ${fmtPct(required(rows[i]).delta, true)} on the day.`,
+            },
+            {
+              title: `Analysts weigh ${c.ticker} disclosure ahead of next quarter`,
+              url: `https://markets.example.com/${c.ticker.toLowerCase()}-analysts`,
+              publisher: "Example Markets",
+              date: filedDate(last),
+              snippet: `Analysts said the disclosed incident is unlikely to change full-year guidance.`,
+            },
           ]),
         }
       : {
@@ -526,37 +619,132 @@ ORDER  BY s.cik, n.ddate;`,
                 : `rev = quarterly("RevenueFromContractWithCustomerExcludingAssessedTax")\ngp = quarterly("GrossProfit")\ngross_margin = gp["${last}"] / rev["${last}"]\nyoy = rev["${last}"] / rev["${quarters[0]}"] - 1\nresult = {"gm": gross_margin.round(3), "yoy": yoy.round(3)}`,
           variables: rows.flatMap((r) =>
             plan.kind === "debt"
-              ? [{ name: `ltd[${r.ticker}]`, value: fmtUsd(required(r.values[0])) }, { name: `d_e[${r.ticker}]`, value: required(r.values[2]).toFixed(2) }]
+              ? [
+                  { name: `ltd[${r.ticker}]`, value: fmtUsd(required(r.values[0])) },
+                  { name: `d_e[${r.ticker}]`, value: required(r.values[2]).toFixed(2) },
+                ]
               : plan.kind === "runway"
-                ? [{ name: `cash[${r.ticker}]`, value: fmtUsd(required(r.values[0])) }, { name: `burn[${r.ticker}]`, value: fmtUsd(required(r.values[1])) }]
-                : [{ name: `rev[${r.ticker}]`, value: fmtUsd(required(r.values[0])) }, { name: `gm[${r.ticker}]`, value: fmtPct(required(r.values[2])) }],
+                ? [
+                    { name: `cash[${r.ticker}]`, value: fmtUsd(required(r.values[0])) },
+                    { name: `burn[${r.ticker}]`, value: fmtUsd(required(r.values[1])) },
+                  ]
+                : [
+                    { name: `rev[${r.ticker}]`, value: fmtUsd(required(r.values[0])) },
+                    { name: `gm[${r.ticker}]`, value: fmtPct(required(r.values[2])) },
+                  ],
           ),
-          result: rows.map((r) => `${r.ticker}: ${fmtValue(required(r.values[2]), required(k.columns[2]).format)}`).join("  ·  "),
+          result: rows
+            .map(
+              (r) =>
+                `${r.ticker}: ${fmtValue(required(r.values[2]), required(k.columns[2]).format)}`,
+            )
+            .join("  ·  "),
         };
 
   // ---- traces
   const hasMemory = ctx.memory.length > 0;
   const preTraces: TraceEvent[] = [];
   if (plan.pronoun) {
-    preTraces.push({ id: "t-resolve", kind: "resolve", label: `Resolved “${plan.pronoun}” → ${tickers}`, detail: `Pronoun resolved from short-term conversation memory (ActiveContext). Period carried over: **${plan.period}**.`, latencyMs: 2, status: "ok" });
+    preTraces.push({
+      id: "t-resolve",
+      kind: "resolve",
+      label: `Resolved “${plan.pronoun}” → ${tickers}`,
+      detail: `Pronoun resolved from short-term conversation memory (ActiveContext). Period carried over: **${plan.period}**.`,
+      latencyMs: 2,
+      status: "ok",
+    });
   }
   if (hasMemory) {
-    preTraces.push({ id: "t-memory", kind: "memory", label: `Applied ${ctx.memory.length} saved definition${ctx.memory.length > 1 ? "s" : ""}`, detail: ctx.memory.map((x) => `- ${x}`).join("\n"), latencyMs: 6, status: "ok" });
+    preTraces.push({
+      id: "t-memory",
+      kind: "memory",
+      label: `Applied ${ctx.memory.length} saved definition${ctx.memory.length > 1 ? "s" : ""}`,
+      detail: ctx.memory.map((x) => `- ${x}`).join("\n"),
+      latencyMs: 6,
+      status: "ok",
+    });
   }
 
   const nodeWork: ScenarioSpec["nodeWork"] = {
     n1: [
-      { trace: { id: "t-sql", kind: "sql", label: `SQL · SUB ⋈ NUM · ${sqlRows.length} rows`, detail: `Read-only role, statement_timeout 15s. Ontology resolved **${k.concept}** to ranked tags.`, latencyMs: sqlLatency, status: "ok", nodeId: "n1", evidenceId: sqlId }, evidence: sql },
-      ...(altUser ? [{ trace: { id: "t-onto", kind: "verify" as const, label: `${altUser.ticker} reports ${k.altTag}`, detail: `Primary tag missing for ${altUser.name}; mapped through the ontology fallback list. Check comparability.`, latencyMs: 14, status: "warn" as const, nodeId: "n1", evidenceId: sqlId } }] : []),
+      {
+        trace: {
+          id: "t-sql",
+          kind: "sql",
+          label: `SQL · SUB ⋈ NUM · ${sqlRows.length} rows`,
+          detail: `Read-only role, statement_timeout 15s. Ontology resolved **${k.concept}** to ranked tags.`,
+          latencyMs: sqlLatency,
+          status: "ok",
+          nodeId: "n1",
+          evidenceId: sqlId,
+        },
+        evidence: sql,
+      },
+      ...(altUser
+        ? [
+            {
+              trace: {
+                id: "t-onto",
+                kind: "verify" as const,
+                label: `${altUser.ticker} reports ${k.altTag}`,
+                detail: `Primary tag missing for ${altUser.name}; mapped through the ontology fallback list. Check comparability.`,
+                latencyMs: 14,
+                status: "warn" as const,
+                nodeId: "n1",
+                evidenceId: sqlId,
+              },
+            },
+          ]
+        : []),
     ],
     n2: [
-      { trace: { id: "t-rag", kind: "rag", label: `Hybrid search ${textEv.source} · ${ents.length} chunks`, detail: `pgvector + BM25, pre-filtered \`adsh IN (...)\` from fragment f1.`, latencyMs: textEv.latencyMs, status: "ok", nodeId: "n2", evidenceId: txtId }, evidence: textEv },
+      {
+        trace: {
+          id: "t-rag",
+          kind: "rag",
+          label: `Hybrid search ${textEv.source} · ${ents.length} chunks`,
+          detail: `pgvector + BM25, pre-filtered \`adsh IN (...)\` from fragment f1.`,
+          latencyMs: textEv.latencyMs,
+          status: "ok",
+          nodeId: "n2",
+          evidenceId: txtId,
+        },
+        evidence: textEv,
+      },
     ],
     n3: [
-      { trace: { id: "t-f3", kind: f3Ev.kind === "web" ? "web" : "python", label: f3Ev.kind === "web" ? `Web search · ${f3Ev.results.length} results after filing date` : `Python sandbox · ${k.f3.toLowerCase()}`, detail: f3Ev.kind === "web" ? `Only events after the latest SUB filing date were requested.` : `Isolated subprocess, network disabled, 5s timeout.`, latencyMs: f3Ev.latencyMs, status: "ok", nodeId: "n3", evidenceId: f3Id }, evidence: f3Ev },
+      {
+        trace: {
+          id: "t-f3",
+          kind: f3Ev.kind === "web" ? "web" : "python",
+          label:
+            f3Ev.kind === "web"
+              ? `Web search · ${f3Ev.results.length} results after filing date`
+              : `Python sandbox · ${k.f3.toLowerCase()}`,
+          detail:
+            f3Ev.kind === "web"
+              ? `Only events after the latest SUB filing date were requested.`
+              : `Isolated subprocess, network disabled, 5s timeout.`,
+          latencyMs: f3Ev.latencyMs,
+          status: "ok",
+          nodeId: "n3",
+          evidenceId: f3Id,
+        },
+        evidence: f3Ev,
+      },
     ],
     n4: [
-      { trace: { id: "t-verify", kind: "verify", label: "Citation verification · 3/3 sources matched", detail: "Every number in the answer was matched to a source row, passage or calculation.", latencyMs: ms(key + "ver", 120, 380), status: "ok", nodeId: "n4" } },
+      {
+        trace: {
+          id: "t-verify",
+          kind: "verify",
+          label: "Citation verification · 3/3 sources matched",
+          detail: "Every number in the answer was matched to a source row, passage or calculation.",
+          latencyMs: ms(key + "ver", 120, 380),
+          status: "ok",
+          nodeId: "n4",
+        },
+      },
     ],
   };
 
@@ -619,9 +807,35 @@ export function* scriptEvents(
 ): Generator<Step> {
   let total = 0;
   yield { ev: { type: "phase", phase: "decomposing" }, delay: 0 };
-  yield { ev: { type: "trace", event: { id: "t-decompose", kind: "decompose", label: "Decomposing query", detail: "", latencyMs: 0, status: "running" } }, delay: 50 };
+  yield {
+    ev: {
+      type: "trace",
+      event: {
+        id: "t-decompose",
+        kind: "decompose",
+        label: "Decomposing query",
+        detail: "",
+        latencyMs: 0,
+        status: "running",
+      },
+    },
+    delay: 50,
+  };
   yield { ev: { type: "decompose", fragments: spec.fragments }, delay: 700 };
-  yield { ev: { type: "trace", event: { id: "t-decompose", kind: "decompose", label: `Decomposed into ${spec.fragments.length} fragments`, detail: spec.fragments.map((f) => `- **${f.id}** · ${f.intent} — ${f.text}`).join("\n"), latencyMs: 640, status: "ok" } }, delay: 0 };
+  yield {
+    ev: {
+      type: "trace",
+      event: {
+        id: "t-decompose",
+        kind: "decompose",
+        label: `Decomposed into ${spec.fragments.length} fragments`,
+        detail: spec.fragments.map((f) => `- **${f.id}** · ${f.intent} — ${f.text}`).join("\n"),
+        latencyMs: 640,
+        status: "ok",
+      },
+    },
+    delay: 0,
+  };
   total += 640;
   yield { ev: { type: "entities", entities: spec.entities, periods: spec.periods }, delay: 0 };
   for (const t of spec.preTraces) yield { ev: { type: "trace", event: t }, delay: 250 };
@@ -631,25 +845,47 @@ export function* scriptEvents(
     yield { ev: { type: "cache", fragmentId: f.id, status: cache[f.id] ?? "miss" }, delay: 260 };
   }
   const hits = spec.fragments.filter((f) => cache[f.id] === "hit").length;
-  yield { ev: { type: "trace", event: { id: "t-cache", kind: "cache", label: `Semantic cache · ${hits} hit${hits === 1 ? "" : "s"} / ${spec.fragments.length - hits} miss`, detail: "Hit requires cosine ≥ 0.94 and an exact entity/period filter match.", latencyMs: 38, status: "ok" } }, delay: 0 };
+  yield {
+    ev: {
+      type: "trace",
+      event: {
+        id: "t-cache",
+        kind: "cache",
+        label: `Semantic cache · ${hits} hit${hits === 1 ? "" : "s"} / ${spec.fragments.length - hits} miss`,
+        detail: "Hit requires cosine ≥ 0.94 and an exact entity/period filter match.",
+        latencyMs: 38,
+        status: "ok",
+      },
+    },
+    delay: 0,
+  };
   total += 38;
 
   yield { ev: { type: "phase", phase: "executing" }, delay: 150 };
   yield { ev: { type: "dag_init", nodes: spec.dagNodes }, delay: 0 };
   for (const wave of computeWaves(spec.dagNodes)) {
-    for (const n of wave) yield { ev: { type: "dag_node", nodeId: n.id, state: "running" }, delay: 0 };
+    for (const n of wave)
+      yield { ev: { type: "dag_node", nodeId: n.id, state: "running" }, delay: 0 };
     let waveMax = 0;
     const work = wave.flatMap((n) =>
       (spec.nodeWork[n.id] ?? []).map((w) => {
         const frag = n.fragmentId;
         const hit = frag !== undefined && cache[frag] === "hit";
         const trace: TraceEvent = hit
-          ? { ...w.trace, kind: "cache", status: "ok", latencyMs: HIT_LATENCY, label: `Cache hit · ${w.trace.label}`, detail: `Served from semantic cache instead of re-running.\n\n${w.trace.detail}` }
+          ? {
+              ...w.trace,
+              kind: "cache",
+              status: "ok",
+              latencyMs: HIT_LATENCY,
+              label: `Cache hit · ${w.trace.label}`,
+              detail: `Served from semantic cache instead of re-running.\n\n${w.trace.detail}`,
+            }
           : w.trace;
         return { trace, evidence: w.evidence };
       }),
     );
-    for (const w of work) yield { ev: { type: "trace", event: { ...w.trace, status: "running" } }, delay: 60 };
+    for (const w of work)
+      yield { ev: { type: "trace", event: { ...w.trace, status: "running" } }, delay: 60 };
     for (const w of work) {
       waveMax = Math.max(waveMax, w.trace.latencyMs);
       const d = Math.min(Math.max(w.trace.latencyMs / 2.5, 120), 1300);
@@ -675,7 +911,11 @@ export function* scriptEvents(
 }
 
 /** Builds a finished message synchronously (used for seeded threads). */
-export function materialize(id: string, spec: ScenarioSpec, cache: Record<string, CacheStatus>): AssistantMessage {
+export function materialize(
+  id: string,
+  spec: ScenarioSpec,
+  cache: Record<string, CacheStatus>,
+): AssistantMessage {
   let m = emptyAssistant(id);
   for (const s of scriptEvents(spec, cache)) m = applyEvent(m, s.ev);
   return m;

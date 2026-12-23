@@ -41,4 +41,5 @@ class ChatStateResponse(BaseModel):
     active_context: dict[str, Any] = Field(default_factory=dict)
     execution_results: list[dict[str, Any]] = Field(default_factory=list)
     history: list[dict[str, Any]] = Field(default_factory=list)
+    usage: dict[str, Any] | None = None
     message_id: str | None = None

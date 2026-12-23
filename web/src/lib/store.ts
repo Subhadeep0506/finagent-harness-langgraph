@@ -3,12 +3,18 @@ import { createJSONStorage, persist } from "zustand/middleware";
 
 import { backendMessageToUi } from "./api/adapter";
 import {
+  createContextFile as apiCreateContextFile,
   createSession,
+  deleteContextFile as apiDeleteContextFile,
   deleteSession,
   getDefaultUser,
+  listContextFiles as apiListContextFiles,
+  listMemoryNotes as apiListMemoryNotes,
   listMessages,
   listSessions,
+  syncMemoryNotes as apiSyncMemoryNotes,
   unpinEntity as apiUnpinEntity,
+  upsertContextFile as apiUpsertContextFile,
 } from "./api/client";
 import type { BackendInterrupt, BackendSession } from "./api/types";
 import { applyEvent } from "./sim/engine";
@@ -131,8 +137,15 @@ function backendSessionToThread(s: BackendSession): Thread {
 function mapThread(threads: Thread[], id: string, fn: (t: Thread) => Thread) {
   return threads.map((t) => (t.id === id ? fn(t) : t));
 }
-function mapAssistant(t: Thread, mid: string, fn: (m: AssistantMessage) => AssistantMessage): Thread {
-  return { ...t, messages: t.messages.map((m) => (m.id === mid && m.role === "assistant" ? fn(m) : m)) };
+function mapAssistant(
+  t: Thread,
+  mid: string,
+  fn: (m: AssistantMessage) => AssistantMessage,
+): Thread {
+  return {
+    ...t,
+    messages: t.messages.map((m) => (m.id === mid && m.role === "assistant" ? fn(m) : m)),
+  };
 }
 
 export const useStore = create<State>()(
@@ -146,7 +159,12 @@ export const useStore = create<State>()(
       cacheKeys: [],
       memory: [],
       context: [],
-      settings: { name: "Analyst", email: "analyst@provenance.local", defaultFiling: "10-Q", speed: 1 },
+      settings: {
+        name: "Analyst",
+        email: "analyst@provenance.local",
+        defaultFiling: "10-Q",
+        speed: 1,
+      },
       theme: "dark",
       leftCollapsed: false,
       drawer: { open: false, tab: "sql", evidenceId: null, traceId: null, messageId: null },
@@ -176,6 +194,29 @@ export const useStore = create<State>()(
 
           if (activeId) {
             await get().loadThreadMessages(activeId);
+          }
+
+          try {
+            const [notes, files] = await Promise.all([
+              apiListMemoryNotes(user.id),
+              apiListContextFiles(user.id),
+            ]);
+            const patch: Partial<State> = {};
+            if (notes.length > 0) {
+              patch.memory = notes.map((n) => ({ id: n.id, text: n.text }));
+            }
+            if (files.length > 0) {
+              patch.context = files.map((f) => ({
+                id: f.id,
+                name: f.name,
+                size: f.size,
+                type: f.type,
+                updatedAt: f.updated_at || new Date().toISOString(),
+              }));
+            }
+            if (Object.keys(patch).length > 0) set(patch);
+          } catch {
+            // Keep localStorage cache if memory endpoints are unavailable.
           }
         } catch (err) {
           set({
@@ -265,7 +306,9 @@ export const useStore = create<State>()(
               next = {
                 ...next,
                 entities: ev.entities,
-                tickers: Array.from(new Set([...next.tickers, ...ev.entities.map((e) => e.ticker)])),
+                tickers: Array.from(
+                  new Set([...next.tickers, ...ev.entities.map((e) => e.ticker)]),
+                ),
                 periods: Array.from(new Set([...next.periods, ...ev.periods])),
               };
             }
@@ -276,7 +319,9 @@ export const useStore = create<State>()(
       stopMessage: (threadId, messageId) =>
         set((s) => ({
           threads: mapThread(s.threads, threadId, (t) =>
-            mapAssistant(t, messageId, (m) => (m.phase === "done" ? m : { ...m, phase: "stopped" })),
+            mapAssistant(t, messageId, (m) =>
+              m.phase === "done" ? m : { ...m, phase: "stopped" },
+            ),
           ),
         })),
 
@@ -323,26 +368,46 @@ export const useStore = create<State>()(
           ),
         })),
 
-      setMemory: (items) => set({ memory: items }),
-      addContextFiles: (files) =>
-        set((s) => {
-          const now = new Date().toISOString();
-          const next = files.map((f) => ({
-            ...f,
-            id: `cf-${Math.random().toString(36).slice(2, 10)}`,
-            updatedAt: now,
-          }));
-          return { context: [...s.context, ...next] };
-        }),
-      replaceContextFile: (id, file) =>
-        set((s) => {
-          const now = new Date().toISOString();
-          return {
-            context: s.context.map((c) => (c.id === id ? { ...file, id: c.id, updatedAt: now } : c)),
-          };
-        }),
-      removeContextFile: (id) =>
-        set((s) => ({ context: s.context.filter((c) => c.id !== id) })),
+      setMemory: (items) => {
+        set({ memory: items });
+        const userId = get().userId;
+        if (userId && get().backendReady) {
+          void apiSyncMemoryNotes(userId, items).catch(() => {});
+        }
+      },
+      addContextFiles: (files) => {
+        const now = new Date().toISOString();
+        const next = files.map((f) => ({
+          ...f,
+          id: `cf-${Math.random().toString(36).slice(2, 10)}`,
+          updatedAt: now,
+        }));
+        set((s) => ({ context: [...s.context, ...next] }));
+        const userId = get().userId;
+        if (userId && get().backendReady) {
+          for (const f of next) {
+            void apiCreateContextFile(userId, f).catch(() => {});
+          }
+        }
+      },
+      replaceContextFile: (id, file) => {
+        const now = new Date().toISOString();
+        const updated = { ...file, id, updatedAt: now };
+        set((s) => ({
+          context: s.context.map((c) => (c.id === id ? updated : c)),
+        }));
+        const userId = get().userId;
+        if (userId && get().backendReady) {
+          void apiUpsertContextFile(userId, updated).catch(() => {});
+        }
+      },
+      removeContextFile: (id) => {
+        set((s) => ({ context: s.context.filter((c) => c.id !== id) }));
+        const userId = get().userId;
+        if (userId && get().backendReady) {
+          void apiDeleteContextFile(userId, id).catch(() => {});
+        }
+      },
       updateSettings: (p) => set((s) => ({ settings: { ...s.settings, ...p } })),
       setTheme: (theme) => set({ theme }),
       toggleLeft: () => set((s) => ({ leftCollapsed: !s.leftCollapsed })),
@@ -353,7 +418,14 @@ export const useStore = create<State>()(
             .flatMap((m) => (m.role === "assistant" ? m.evidence : []))
             .find((e) => e.id === evidenceId);
           const t: DrawerTab =
-            tab ?? (ev ? (ev.kind === "sql" ? "sql" : ev.kind === "python" ? "python" : "text") : s.drawer.tab);
+            tab ??
+            (ev
+              ? ev.kind === "sql"
+                ? "sql"
+                : ev.kind === "python"
+                  ? "python"
+                  : "text"
+              : s.drawer.tab);
           return { drawer: { open: true, tab: t, evidenceId, traceId, messageId } };
         }),
       setDrawer: (d) => set((s) => ({ drawer: { ...s.drawer, ...d } })),

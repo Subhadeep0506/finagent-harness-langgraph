@@ -2,7 +2,14 @@ import { ArrowUp, AtSign, Building2, CalendarRange, FileStack, Square, X } from 
 import { useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
@@ -30,7 +37,13 @@ export function Composer({
   const [force, setForce] = useState(false);
   const [tags, setTags] = useState<ContextTag[]>([]);
   const [companies, setCompanies] = useState<EdgarCompany[]>([]);
-  const [periods, setPeriods] = useState<string[]>(["FY2025Q3", "FY2025Q2", "FY2025Q1", "FY2024", "FY2023"]);
+  const [periods, setPeriods] = useState<string[]>([
+    "FY2025Q3",
+    "FY2025Q2",
+    "FY2025Q1",
+    "FY2024",
+    "FY2023",
+  ]);
   const [forms, setForms] = useState<string[]>(["10-K", "10-Q", "8-K"]);
 
   const [mentionQuery, setMentionQuery] = useState<string | null>(null);
@@ -170,7 +183,9 @@ export function Composer({
                   className="flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left text-[12.5px] hover:bg-accent"
                 >
                   <span className="truncate font-medium text-foreground">{c.name}</span>
-                  <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">CIK {c.cik}</span>
+                  <span className="shrink-0 font-mono text-[10.5px] text-muted-foreground">
+                    CIK {c.cik}
+                  </span>
                 </button>
               </li>
             ))}
@@ -311,7 +326,11 @@ function CompanyPicker({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-72 p-0">
         <Command shouldFilter={false}>
-          <CommandInput placeholder="Search company or CIK…" value={query} onValueChange={setQuery} />
+          <CommandInput
+            placeholder="Search company or CIK…"
+            value={query}
+            onValueChange={setQuery}
+          />
           <CommandList>
             <CommandEmpty>No matching companies.</CommandEmpty>
             <CommandGroup>

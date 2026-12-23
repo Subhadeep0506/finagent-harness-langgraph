@@ -5,6 +5,7 @@ class EdgarCompany(BaseModel):
     cik: str
     name: str
     sic: int | None = None
+    ticker: str | None = None
 
 
 class EdgarFiltersResponse(BaseModel):

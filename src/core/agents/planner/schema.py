@@ -19,6 +19,9 @@ class PlannerInput(TypedDict):
     query: NotRequired[str]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
 
 
 class PlannerOutputState(TypedDict):
@@ -31,5 +34,8 @@ class PlannerState(TypedDict):
     query: NotRequired[str]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
     fragment_plans: NotRequired[list[dict[str, Any]]]
     plan_summary: NotRequired[str]

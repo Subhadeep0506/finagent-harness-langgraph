@@ -37,10 +37,7 @@ export function listSessions(userId: string): Promise<BackendSession[]> {
   return requestJson<BackendSession[]>(`/sessions/?user_id=${encodeURIComponent(userId)}`);
 }
 
-export function createSession(
-  userId: string,
-  title = "New research",
-): Promise<BackendSession> {
+export function createSession(userId: string, title = "New research"): Promise<BackendSession> {
   return requestJson<BackendSession>(`/sessions/?user_id=${encodeURIComponent(userId)}`, {
     method: "POST",
     body: JSON.stringify({ title, pinned_entities: [], session_meta: {} }),
@@ -79,6 +76,67 @@ export function getThreadState(threadId: string): Promise<ChatStateResponse> {
 
 export function purgeCache(): Promise<{ deleted: number; scope_id: string }> {
   return requestJson<{ deleted: number; scope_id: string }>("/chat/cache", { method: "DELETE" });
+}
+
+export interface MemoryNotePayload {
+  id: string;
+  text: string;
+  updated_at?: string;
+}
+
+export interface ContextFilePayload {
+  id: string;
+  name: string;
+  size: number;
+  type: string;
+  updated_at?: string;
+}
+
+export function listMemoryNotes(userId: string): Promise<MemoryNotePayload[]> {
+  return requestJson<MemoryNotePayload[]>(`/memory/notes?user_id=${encodeURIComponent(userId)}`);
+}
+
+export function syncMemoryNotes(
+  userId: string,
+  notes: MemoryNotePayload[],
+): Promise<MemoryNotePayload[]> {
+  return requestJson<MemoryNotePayload[]>("/memory/notes/sync", {
+    method: "PUT",
+    body: JSON.stringify({ user_id: userId, notes }),
+  });
+}
+
+export function listContextFiles(userId: string): Promise<ContextFilePayload[]> {
+  return requestJson<ContextFilePayload[]>(
+    `/memory/context-files?user_id=${encodeURIComponent(userId)}`,
+  );
+}
+
+export function createContextFile(
+  userId: string,
+  file: ContextFilePayload,
+): Promise<ContextFilePayload> {
+  return requestJson<ContextFilePayload>("/memory/context-files", {
+    method: "POST",
+    body: JSON.stringify({ user_id: userId, ...file }),
+  });
+}
+
+export function upsertContextFile(
+  userId: string,
+  file: ContextFilePayload,
+): Promise<ContextFilePayload> {
+  return requestJson<ContextFilePayload>(`/memory/context-files/${encodeURIComponent(file.id)}`, {
+    method: "PUT",
+    body: JSON.stringify({ user_id: userId, name: file.name, size: file.size, type: file.type }),
+  });
+}
+
+export function deleteContextFile(userId: string, fileId: string): Promise<void> {
+  return requestJson<void>(
+    `/memory/context-files/${encodeURIComponent(fileId)}?user_id=${encodeURIComponent(userId)}`,
+    { method: "DELETE" },
+  );
 }
 
 export { API_V1 };

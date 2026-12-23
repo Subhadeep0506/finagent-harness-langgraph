@@ -24,6 +24,7 @@ from src.core.agents.executor.schema import (
 from src.core.agents.orchestrator.schema import ActionType
 from src.lib.llm import ModelRouter
 from src.lib.storage.memory import MemoryNamespace, aput_memory
+from src.lib.temporal import format_temporal_header
 
 ToolHandler = Callable[[dict[str, Any], list[dict[str, Any]], dict[str, Any]], Awaitable[dict[str, Any]]]
 
@@ -36,7 +37,7 @@ def _find_fragment(fragments: list[dict[str, Any]], fragment_id: str) -> dict[st
 
 
 def _format_worker_input(state: ExecutorWorkerState) -> str:
-    parts: list[str] = [f"Task:\n{json.dumps(state['task'], default=str)}"]
+    parts: list[str] = [format_temporal_header(state), f"Task:\n{json.dumps(state['task'], default=str)}"]
     if state.get("upstream_results"):
         parts.append(f"Upstream dependency results:\n{json.dumps(state['upstream_results'], default=str)}")
     if state.get("active_context"):
@@ -80,6 +81,9 @@ def dispatch_wave(state: ExecutorState) -> list[Send] | str:
                     "query": state.get("query", ""),
                     "history": state.get("history") or [],
                     "active_context": state.get("active_context") or {},
+                    "current_date": state.get("current_date"),
+                    "current_year": state.get("current_year"),
+                    "latest_db_filing_date": state.get("latest_db_filing_date"),
                 },
             )
         )

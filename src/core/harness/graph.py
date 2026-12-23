@@ -28,6 +28,7 @@ from src.lib.llm import ModelRouter
 from src.lib.storage.cache import get_semantic_cache
 from src.lib.storage.checkpoint import CheckpointerManager
 from src.lib.storage.memory import MemoryStoreManager
+from src.lib.temporal import build_temporal_context, get_latest_db_filing_date
 
 logger = logging.getLogger(__name__)
 
@@ -154,15 +155,21 @@ def _resolve_clarification(frag_id: str, response: Any) -> str:
     return str(response).strip() if response is not None else ""
 
 
-def prepare_turn_node(state: HarnessState) -> dict[str, Any]:
+async def prepare_turn_node(state: HarnessState) -> dict[str, Any]:
     writer = get_stream_writer()
     active_context = dict(state.get("active_context") or {})
     if state.get("user_id"):
         active_context["user_id"] = state["user_id"]
 
+    latest_filing = await get_latest_db_filing_date()
+    temporal = build_temporal_context(state, latest_db_filing_date=latest_filing)
+
     writer({"node": "prepare_turn", "status": "started"})
     return {
         "active_context": active_context,
+        "current_date": temporal["current_date"],
+        "current_year": temporal["current_year"],
+        "latest_db_filing_date": temporal["latest_db_filing_date"],
         "history": [{"role": "user", "content": state["query"]}],
         "fragments": [],
         "fragment_plans": [],

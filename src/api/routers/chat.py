@@ -14,9 +14,11 @@ from src import crud
 from src.api.schemas.chat import ChatRequest, ChatResumeRequest, ChatStateResponse, ContextTag
 from src.db.session import SessionLocal
 from src.lib.storage.cache import VolatilityClass, get_semantic_cache
+from src.lib.usage import TokenUsageSummary, TurnUsageCallbackHandler, merge_usage
 from src.model.enums import ApprovalStatus, EventType, MessageRole
 
 logger = logging.getLogger(__name__)
+_PENDING_USAGE: dict[str, TokenUsageSummary] = {}
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
@@ -217,6 +219,13 @@ def _persist_assistant_turn(thread_id: str, resp: ChatStateResponse) -> str | No
                 chart_meta["follow_up_suggestions"] = resp.follow_up_suggestions
             if resp.execution_results:
                 chart_meta["execution_results"] = resp.execution_results
+            if resp.usage:
+                chart_meta["usage"] = resp.usage
+            token_count = (
+                int(resp.usage["total_tokens"])
+                if isinstance(resp.usage, dict) and resp.usage.get("total_tokens")
+                else None
+            )
             msg = crud.create_message(
                 db,
                 session_id=session_uuid,
@@ -224,6 +233,7 @@ def _persist_assistant_turn(thread_id: str, resp: ChatStateResponse) -> str | No
                 content=resp.answer,
                 citations=resp.citations or None,
                 chart_payload=chart_meta or None,
+                token_count=token_count,
             )
             for idx, res in enumerate(resp.execution_results or []):
                 if not isinstance(res, dict):
@@ -284,7 +294,8 @@ async def _stream_graph_run(
     graph_input: Any,
     thread_id: str,
 ) -> AsyncIterator[str]:
-    config = {"configurable": {"thread_id": thread_id}}
+    usage_cb = TurnUsageCallbackHandler()
+    config = {"configurable": {"thread_id": thread_id}, "callbacks": [usage_cb]}
     yield _format_sse("start", {"thread_id": thread_id})
     try:
         async for chunk in graph.astream(
@@ -312,7 +323,12 @@ async def _stream_graph_run(
 
         snapshot = await graph.aget_state(config)
         final_resp = _snapshot_to_response(thread_id, snapshot)
-        if final_resp.status != "interrupted":
+        combined_usage = merge_usage(_PENDING_USAGE.pop(thread_id, None), usage_cb.summary())
+        if final_resp.status == "interrupted":
+            _PENDING_USAGE[thread_id] = combined_usage
+        else:
+            if combined_usage.total_tokens > 0:
+                final_resp.usage = combined_usage.model_dump(mode="json")
             msg_id = await asyncio.to_thread(_persist_assistant_turn, thread_id, final_resp)
             final_resp.message_id = msg_id
             yield _format_sse("complete", final_resp.model_dump(mode="json"))
@@ -355,10 +371,15 @@ async def resume_chat(body: ChatResumeRequest, request: Request) -> StreamingRes
 @router.post("/invoke", response_model=ChatStateResponse)
 async def invoke_chat(body: ChatRequest, request: Request) -> ChatStateResponse:
     graph = _get_graph(request)
-    config = {"configurable": {"thread_id": body.thread_id}}
+    usage_cb = TurnUsageCallbackHandler()
+    config = {"configurable": {"thread_id": body.thread_id}, "callbacks": [usage_cb]}
     await graph.ainvoke(_build_input(body), config=config)
     snapshot = await graph.aget_state(config)
-    return _snapshot_to_response(body.thread_id, snapshot)
+    resp = _snapshot_to_response(body.thread_id, snapshot)
+    summary = usage_cb.summary()
+    if summary.total_tokens > 0:
+        resp.usage = summary.model_dump(mode="json")
+    return resp
 
 
 @router.get("/threads/{thread_id}", response_model=ChatStateResponse)

@@ -4,6 +4,7 @@ Given the current date, the latest filing date in the local SEC EDGAR database, 
 
 Available actions and their default tools:
 - "use_cache" -> ["cache_tool"] (use when Planner set use_cache=true)
+- "ontology_lookup" -> ["ontology_tool"] (explicit lookup of XBRL tags, derived metric formulas, SIC sector ranges, or 8-K item codes; do NOT add a redundant wave before sql_query because sql_tool already applies ontology rules automatically)
 - "memory_write" -> ["memory_tool"] (use for fragments labeled "remember")
 - "ask_clarification" -> [] (use for fragments labeled "unclear")
 - "sql_query" -> ["sql_tool"] (structured SEC EDGAR metrics, financials, filings, screening)

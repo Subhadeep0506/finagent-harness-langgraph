@@ -22,19 +22,27 @@ const NODE_META: Record<string, { kind: TraceKind; label: string; phase: Phase }
   after_planner_gate: { kind: "hitl", label: "Plan review", phase: "awaiting_input" },
   orchestrator: { kind: "decompose", label: "Building execution waves", phase: "executing" },
   before_executor_gate: { kind: "hitl", label: "Execution approval", phase: "awaiting_input" },
+  ontology: { kind: "resolve", label: "Resolving ontology concepts", phase: "executing" },
   executor: { kind: "sql", label: "Running tools", phase: "executing" },
   curator: { kind: "verify", label: "Synthesizing grounded answer", phase: "verifying" },
   cache_write: { kind: "cache", label: "Updating semantic cache", phase: "verifying" },
   finalize_turn: { kind: "verify", label: "Finalizing turn", phase: "done" },
 };
 
-export function progressToTrace(data: Record<string, unknown>, _seq: number): {
+export function progressToTrace(
+  data: Record<string, unknown>,
+  _seq: number,
+): {
   phase?: Phase;
   event: TraceEvent;
 } {
   const node = String(data.node ?? "agent");
   const statusRaw = String(data.status ?? "ok").toLowerCase();
-  const meta = NODE_META[node] ?? { kind: "resolve" as TraceKind, label: node, phase: "executing" as Phase };
+  const meta = NODE_META[node] ?? {
+    kind: "resolve" as TraceKind,
+    label: node,
+    phase: "executing" as Phase,
+  };
 
   let status: TraceStatus = "ok";
   let displayStatus = "done";
@@ -52,15 +60,26 @@ export function progressToTrace(data: Record<string, unknown>, _seq: number): {
     displayStatus = "skipped";
   }
 
-  const fragmentId = typeof data.fragment_id === "string" && data.fragment_id ? data.fragment_id : null;
+  const fragmentId =
+    typeof data.fragment_id === "string" && data.fragment_id ? data.fragment_id : null;
   const hitSuffix =
-    typeof data.hit_count === "number" ? ` (${data.hit_count} hit${data.hit_count === 1 ? "" : "s"})` : "";
-  const label = `${meta.label}${fragmentId ? ` · ${fragmentId}` : ""}${hitSuffix}`;
+    typeof data.hit_count === "number"
+      ? ` (${data.hit_count} hit${data.hit_count === 1 ? "" : "s"})`
+      : "";
+  const ontMetrics = Array.isArray(data.metrics) ? (data.metrics as string[]) : [];
+  const ontTags = Array.isArray(data.tags) ? (data.tags as string[]) : [];
+  const ontSuffix =
+    node === "ontology" && (ontMetrics.length > 0 || ontTags.length > 0)
+      ? ` (${ontMetrics.length} metric${ontMetrics.length === 1 ? "" : "s"}, ${ontTags.length} tag${ontTags.length === 1 ? "" : "s"})`
+      : "";
+  const label = `${meta.label}${fragmentId ? ` · ${fragmentId}` : ""}${hitSuffix}${ontSuffix}`;
 
   const detail =
     statusRaw === "skipped" && data.force_refresh
       ? "Skipped semantic cache because Force Refresh is enabled."
-      : "";
+      : node === "ontology" && ontMetrics.length > 0
+        ? `Metrics: ${ontMetrics.join(", ")}${ontTags.length > 0 ? `\nTags: ${ontTags.slice(0, 6).join(", ")}` : ""}`
+        : "";
 
   const now = Date.now();
   const stableId = fragmentId ? `live-${node}-${fragmentId}` : `live-${node}`;
@@ -88,7 +107,11 @@ function sqlLiteral(val: unknown): string {
   return `'${String(val).replace(/'/g, "''")}'`;
 }
 
-export function formatSqlWithParams(sql: string, params?: Record<string, unknown>, limit?: number): string {
+export function formatSqlWithParams(
+  sql: string,
+  params?: Record<string, unknown>,
+  limit?: number,
+): string {
   if (!sql) return "";
   let out = sql.trim();
 
@@ -104,14 +127,20 @@ export function formatSqlWithParams(sql: string, params?: Record<string, unknown
   }
 
   out = out
-    .replace(/\s+\b(FROM|INNER JOIN|LEFT JOIN|RIGHT JOIN|FULL JOIN|WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|OFFSET)\b/gi, "\n$1")
+    .replace(
+      /\s+\b(FROM|INNER JOIN|LEFT JOIN|RIGHT JOIN|FULL JOIN|WHERE|GROUP BY|HAVING|ORDER BY|LIMIT|OFFSET)\b/gi,
+      "\n$1",
+    )
     .replace(/\s+\b(AND|OR)\b/gi, "\n  $1")
     .replace(/^SELECT\s+/i, "SELECT\n  ")
     .replace(/,\s*(?=[a-zA-Z_][a-zA-Z0-9_.]*)/g, (match, offset, str: string) => {
       const before = str.slice(0, offset);
       const lastNewline = before.lastIndexOf("\n");
       const currentLine = before.slice(lastNewline + 1);
-      if (/^\s{2}/.test(currentLine) && !/\(/.test(currentLine.slice(currentLine.lastIndexOf(",") + 1))) {
+      if (
+        /^\s{2}/.test(currentLine) &&
+        !/\(/.test(currentLine.slice(currentLine.lastIndexOf(",") + 1))
+      ) {
         return ",\n  ";
       }
       return match;
@@ -139,7 +168,8 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
           ? Object.keys(rawRows[0] as Record<string, unknown>)
           : [];
       const rows: (string | number)[][] = rawRows.map((row) => {
-        if (Array.isArray(row)) return row.map((v) => (typeof v === "number" ? v : String(v ?? "")));
+        if (Array.isArray(row))
+          return row.map((v) => (typeof v === "number" ? v : String(v ?? "")));
         if (row && typeof row === "object") {
           const rec = row as Record<string, unknown>;
           return columns.map((c) => {
@@ -152,8 +182,14 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
 
       const rawSql = String(obj.sql ?? query);
       const params =
-        obj.params && typeof obj.params === "object" ? (obj.params as Record<string, unknown>) : undefined;
+        obj.params && typeof obj.params === "object"
+          ? (obj.params as Record<string, unknown>)
+          : undefined;
       const limitVal = typeof obj.limit === "number" ? obj.limit : undefined;
+      const ontRaw =
+        obj.ontology_matches && typeof obj.ontology_matches === "object"
+          ? (obj.ontology_matches as SqlEvidence["ontologyMatches"])
+          : undefined;
       const ev: SqlEvidence = {
         id: `sql-${id}`,
         kind: "sql",
@@ -161,6 +197,7 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
         query: formatSqlWithParams(rawSql, params, limitVal),
         latencyMs: typeof res.latency_ms === "number" ? res.latency_ms : 0,
         columns,
+        ontologyMatches: ontRaw,
         rows,
       };
       out.push(ev);
@@ -169,12 +206,22 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
 
     if (action.includes("python") || action.includes("math") || action.includes("code")) {
       const obj = (output && typeof output === "object" ? output : {}) as Record<string, unknown>;
+      const latencyMs =
+        typeof obj.latency_ms === "number"
+          ? obj.latency_ms
+          : typeof res.latency_ms === "number"
+            ? res.latency_ms
+            : 0;
       const ev: PythonEvidence = {
         id: `py-${id}`,
         kind: "python",
         title: summary || `Python · ${id}`,
         code: String(obj.code ?? query),
-        latencyMs: 0,
+        latencyMs,
+        sandboxId:
+          typeof obj.sandbox_id === "string" && obj.sandbox_id ? obj.sandbox_id : undefined,
+        exitCode: typeof obj.exit_code === "number" ? obj.exit_code : undefined,
+        timedOut: typeof obj.timed_out === "boolean" ? obj.timed_out : undefined,
         variables: [],
         result: String(obj.stdout ?? obj.result ?? JSON.stringify(output ?? summary, null, 2)),
       };
@@ -238,10 +285,7 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
           form: "10-K",
           filed: "",
           section: summary || action || "Result",
-          text:
-            typeof output === "string"
-              ? output
-              : JSON.stringify(output ?? summary, null, 2),
+          text: typeof output === "string" ? output : JSON.stringify(output ?? summary, null, 2),
           highlight: "",
         },
       ],
@@ -279,7 +323,19 @@ export function backendMessageToUi(msg: BackendMessage) {
     ? meta.follow_up_suggestions.map(String)
     : [];
   const citations = Array.isArray(msg.citations) ? normalizeCitationLabels(msg.citations) : [];
-  const hasChartData = Array.isArray(meta.data) && meta.data.length > 0 && Array.isArray(meta.series);
+  const hasChartData =
+    Array.isArray(meta.data) && meta.data.length > 0 && Array.isArray(meta.series);
+  const usageRaw =
+    meta.usage && typeof meta.usage === "object"
+      ? (meta.usage as ChatStateResponse["usage"])
+      : msg.token_count
+        ? {
+            input_tokens: 0,
+            output_tokens: 0,
+            total_tokens: msg.token_count,
+            estimated_cost_usd: 0,
+          }
+        : null;
 
   return {
     id: msg.id,
@@ -299,6 +355,7 @@ export function backendMessageToUi(msg: BackendMessage) {
     liveCitations: citations,
     followUps,
     chartPayload: hasChartData ? meta : null,
+    usage: usageRaw,
   };
 }
 
@@ -311,5 +368,6 @@ export function completeToPatch(resp: ChatStateResponse) {
     followUps: resp.follow_up_suggestions ?? [],
     citationsVerified: (resp.citations ?? []).length > 0,
     chartPayload: resp.chart_payload ?? null,
+    usage: resp.usage ?? null,
   };
 }

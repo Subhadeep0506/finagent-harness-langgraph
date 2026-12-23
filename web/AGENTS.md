@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,9 +28,11 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Frontend workspace architecture
+
 - Keep scenario data, pure event reducers, cache rules, and DAG replay in `src/lib/sim`; the UI consumes typed events so a future SSE transport can replace the simulator without changing evidence views.
 - Keep workspace state in the Zustand store with deferred browser-only hydration; this preserves SSR consistency and keeps demo data on the device rather than implying server persistence.
 - Keep the three-pane workspace in focused `src/components/workspace` modules and mount it at `/`; this preserves TanStack routing and separates session, chat, and evidence responsibilities.

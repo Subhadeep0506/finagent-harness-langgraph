@@ -13,6 +13,7 @@ export interface EdgarCompany {
   cik: string;
   name: string;
   sic?: number | null;
+  ticker?: string | null;
 }
 
 export interface EdgarFilters {
@@ -102,6 +103,25 @@ export interface BackendInterrupt {
   gated_tasks?: GatedTask[];
 }
 
+export interface TokenUsage {
+  input_tokens: number;
+  output_tokens: number;
+  thinking_tokens?: number;
+  total_tokens: number;
+  estimated_cost_usd: number;
+  by_model?: Record<
+    string,
+    {
+      input_tokens: number;
+      output_tokens: number;
+      thinking_tokens?: number;
+      total_tokens: number;
+      calls: number;
+      estimated_cost_usd: number;
+    }
+  >;
+}
+
 export interface ChatStateResponse {
   thread_id: string;
   status: "completed" | "interrupted" | "aborted" | "not_found";
@@ -113,6 +133,7 @@ export interface ChatStateResponse {
   active_context: Record<string, unknown>;
   execution_results: Array<Record<string, unknown>>;
   history: Array<Record<string, unknown>>;
+  usage?: TokenUsage | null;
   message_id?: string | null;
 }
 

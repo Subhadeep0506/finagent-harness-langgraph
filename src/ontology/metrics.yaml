@@ -1,0 +1,605 @@
+metrics:
+  - id: total_revenue
+    label: Total Revenue
+    aliases:
+      - revenue
+      - revenues
+      - total revenue
+      - total revenues
+      - net revenue
+      - net revenues
+      - net sales
+      - sales
+      - top line
+      - turnover
+    tags:
+      - Revenues
+      - RevenueFromContractWithCustomerExcludingAssessedTax
+      - SalesRevenueNet
+      - SalesRevenueGoodsNet
+      - SalesRevenueServicesNet
+      - RevenueFromContractWithCustomerIncludingAssessedTax
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+    notes: Use qtrs=4 for annual, qtrs=1 for single quarter; filter uom='USD'.
+
+  - id: cost_of_revenue
+    label: Cost of Revenue
+    aliases:
+      - cost of revenue
+      - cost of revenues
+      - cost of goods sold
+      - cogs
+      - cost of sales
+    tags:
+      - CostOfRevenue
+      - CostOfGoodsAndServicesSold
+      - CostOfGoodsSold
+      - CostOfServices
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: gross_profit
+    label: Gross Profit
+    aliases:
+      - gross profit
+      - gross income
+      - gross earnings
+    tags:
+      - GrossProfit
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+    formula: total_revenue - cost_of_revenue
+    components:
+      - total_revenue
+      - cost_of_revenue
+    notes: If GrossProfit tag is absent, derive from total_revenue - cost_of_revenue in Python.
+
+  - id: rd_expense
+    label: Research and Development Expense
+    aliases:
+      - r&d
+      - rd expense
+      - research and development
+      - research and development expense
+    tags:
+      - ResearchAndDevelopmentExpense
+      - ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: sga_expense
+    label: Selling, General and Administrative Expense
+    aliases:
+      - sg&a
+      - sga
+      - sga expense
+      - selling general and administrative
+      - operating expenses
+    tags:
+      - SellingGeneralAndAdministrativeExpense
+      - GeneralAndAdministrativeExpense
+      - SellingAndMarketingExpense
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: operating_income
+    label: Operating Income
+    aliases:
+      - operating income
+      - operating profit
+      - ebit
+      - income from operations
+    tags:
+      - OperatingIncomeLoss
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: net_income
+    label: Net Income
+    aliases:
+      - net income
+      - net profit
+      - net earnings
+      - bottom line
+      - profit after tax
+      - earnings
+    tags:
+      - NetIncomeLoss
+      - ProfitLoss
+      - NetIncomeLossAvailableToCommonStockholdersBasic
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: eps_diluted
+    label: Diluted EPS
+    aliases:
+      - diluted eps
+      - eps diluted
+      - earnings per share diluted
+      - eps
+      - earnings per share
+    tags:
+      - EarningsPerShareDiluted
+      - EarningsPerShareBasic
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+    notes: Filter uom='USD/shares' when querying EPS.
+
+  - id: eps_basic
+    label: Basic EPS
+    aliases:
+      - basic eps
+      - eps basic
+      - earnings per share basic
+    tags:
+      - EarningsPerShareBasic
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+    notes: Filter uom='USD/shares' when querying EPS.
+
+  - id: interest_expense
+    label: Interest Expense
+    aliases:
+      - interest expense
+      - interest cost
+    tags:
+      - InterestExpense
+      - InterestExpenseDebt
+      - InterestAndDebtExpense
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: income_tax_expense
+    label: Income Tax Expense
+    aliases:
+      - income tax
+      - tax expense
+      - provision for income taxes
+    tags:
+      - IncomeTaxExpenseBenefit
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+
+  - id: depreciation_amortization
+    label: Depreciation and Amortization
+    aliases:
+      - depreciation and amortization
+      - d&a
+      - depreciation
+      - amortization
+    tags:
+      - DepreciationDepletionAndAmortization
+      - DepreciationAndAmortization
+      - Depreciation
+      - AmortizationOfIntangibleAssets
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: CF
+
+  - id: ebitda
+    label: EBITDA
+    aliases:
+      - ebitda
+    tags:
+      - EarningsBeforeInterestTaxesDepreciationAndAmortization
+    period_type: derived
+    statement: IS
+    formula: operating_income + depreciation_amortization
+    components:
+      - operating_income
+      - depreciation_amortization
+    notes: Rarely tagged directly; retrieve operating_income and depreciation_amortization and sum in Python.
+
+  - id: cash_and_equivalents
+    label: Cash and Cash Equivalents
+    aliases:
+      - cash
+      - cash and equivalents
+      - cash and cash equivalents
+      - cash balance
+      - liquidity
+    tags:
+      - CashAndCashEquivalentsAtCarryingValue
+      - CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents
+      - Cash
+      - CashEquivalentsAtCarryingValue
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+    notes: Point-in-time balance sheet item; always use qtrs=0.
+
+  - id: marketable_securities
+    label: Marketable Securities
+    aliases:
+      - marketable securities
+      - short term investments
+      - short-term investments
+    tags:
+      - MarketableSecuritiesCurrent
+      - AvailableForSaleSecuritiesDebtSecuritiesCurrent
+      - ShortTermInvestments
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: accounts_receivable
+    label: Accounts Receivable
+    aliases:
+      - accounts receivable
+      - receivables
+      - trade receivables
+    tags:
+      - AccountsReceivableNetCurrent
+      - ReceivablesNetCurrent
+      - AccountsNotesAndLoansReceivableNetCurrent
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: inventory
+    label: Inventory
+    aliases:
+      - inventory
+      - inventories
+    tags:
+      - InventoryNet
+      - InventoryGross
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: current_assets
+    label: Current Assets
+    aliases:
+      - current assets
+      - total current assets
+    tags:
+      - AssetsCurrent
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: total_assets
+    label: Total Assets
+    aliases:
+      - assets
+      - total assets
+    tags:
+      - Assets
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: accounts_payable
+    label: Accounts Payable
+    aliases:
+      - accounts payable
+      - payables
+    tags:
+      - AccountsPayableCurrent
+      - AccountsPayableAndAccruedLiabilitiesCurrent
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: current_liabilities
+    label: Current Liabilities
+    aliases:
+      - current liabilities
+      - total current liabilities
+    tags:
+      - LiabilitiesCurrent
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: total_liabilities
+    label: Total Liabilities
+    aliases:
+      - liabilities
+      - total liabilities
+    tags:
+      - Liabilities
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: long_term_debt
+    label: Long-Term Debt
+    aliases:
+      - long term debt
+      - long-term debt
+      - lt debt
+      - noncurrent debt
+    tags:
+      - LongTermDebtNoncurrent
+      - LongTermDebt
+      - LongTermDebtAndCapitalLeaseObligations
+      - LongTermNotesPayable
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: short_term_debt
+    label: Short-Term Debt
+    aliases:
+      - short term debt
+      - short-term debt
+      - st debt
+      - current debt
+      - current portion of debt
+    tags:
+      - DebtCurrent
+      - ShortTermBorrowings
+      - LongTermDebtCurrent
+      - CommercialPaper
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: total_debt
+    label: Total Debt
+    aliases:
+      - debt
+      - total debt
+      - gross debt
+    tags:
+      - DebtAndCapitalLeaseObligations
+      - LongTermDebtNoncurrent
+      - LongTermDebt
+      - DebtCurrent
+      - ShortTermBorrowings
+      - LongTermDebtCurrent
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+    formula: long_term_debt + short_term_debt
+    components:
+      - long_term_debt
+      - short_term_debt
+    notes: Sum long_term_debt and short_term_debt carefully to avoid double-counting LongTermDebt.
+
+  - id: total_equity
+    label: Stockholders Equity
+    aliases:
+      - equity
+      - total equity
+      - stockholders equity
+      - shareholders equity
+      - book value
+    tags:
+      - StockholdersEquity
+      - StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: retained_earnings
+    label: Retained Earnings
+    aliases:
+      - retained earnings
+      - accumulated deficit
+    tags:
+      - RetainedEarningsAccumulatedDeficit
+    period_type: instant
+    qtrs_annual: 0
+    qtrs_quarterly: 0
+    statement: BS
+
+  - id: shares_outstanding
+    label: Shares Outstanding
+    aliases:
+      - shares outstanding
+      - diluted shares
+      - weighted average shares
+      - common shares
+    tags:
+      - WeightedAverageNumberOfDilutedSharesOutstanding
+      - WeightedAverageNumberOfSharesOutstandingBasic
+      - CommonStockSharesOutstanding
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: IS
+    notes: Use uom='shares'. CommonStockSharesOutstanding is instant (qtrs=0).
+
+  - id: operating_cash_flow
+    label: Operating Cash Flow
+    aliases:
+      - operating cash flow
+      - ocf
+      - cash from operations
+      - cash flow from operating activities
+    tags:
+      - NetCashProvidedByUsedInOperatingActivities
+      - NetCashProvidedByUsedInOperatingActivitiesContinuingOperations
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: CF
+
+  - id: capex
+    label: Capital Expenditures
+    aliases:
+      - capex
+      - capital expenditures
+      - capital expenditure
+      - ppe additions
+    tags:
+      - PaymentsToAcquirePropertyPlantAndEquipment
+      - PaymentsToAcquireProductiveAssets
+    period_type: duration
+    qtrs_annual: 4
+    qtrs_quarterly: 1
+    statement: CF
+
+  - id: free_cash_flow
+    label: Free Cash Flow
+    aliases:
+      - free cash flow
+      - fcf
+    tags: []
+    period_type: derived
+    statement: CF
+    formula: operating_cash_flow - capex
+    components:
+      - operating_cash_flow
+      - capex
+    notes: Compute in Python using operating_cash_flow and capex (use abs(capex) if negative).
+
+  - id: gross_margin
+    label: Gross Margin
+    aliases:
+      - gross margin
+      - gross profit margin
+    tags: []
+    period_type: derived
+    statement: IS
+    formula: gross_profit / total_revenue
+    components:
+      - gross_profit
+      - total_revenue
+
+  - id: operating_margin
+    label: Operating Margin
+    aliases:
+      - operating margin
+      - ebit margin
+    tags: []
+    period_type: derived
+    statement: IS
+    formula: operating_income / total_revenue
+    components:
+      - operating_income
+      - total_revenue
+
+  - id: net_margin
+    label: Net Profit Margin
+    aliases:
+      - net margin
+      - net profit margin
+      - profit margin
+    tags: []
+    period_type: derived
+    statement: IS
+    formula: net_income / total_revenue
+    components:
+      - net_income
+      - total_revenue
+
+  - id: net_debt
+    label: Net Debt
+    aliases:
+      - net debt
+    tags: []
+    period_type: derived
+    statement: BS
+    formula: total_debt - cash_and_equivalents
+    components:
+      - total_debt
+      - cash_and_equivalents
+
+  - id: debt_to_equity
+    label: Debt to Equity Ratio
+    aliases:
+      - debt to equity
+      - debt-to-equity
+      - d/e ratio
+      - leverage ratio
+    tags: []
+    period_type: derived
+    statement: BS
+    formula: total_debt / total_equity
+    components:
+      - total_debt
+      - total_equity
+
+  - id: current_ratio
+    label: Current Ratio
+    aliases:
+      - current ratio
+    tags: []
+    period_type: derived
+    statement: BS
+    formula: current_assets / current_liabilities
+    components:
+      - current_assets
+      - current_liabilities
+
+  - id: roe
+    label: Return on Equity
+    aliases:
+      - roe
+      - return on equity
+    tags: []
+    period_type: derived
+    statement: IS
+    formula: net_income / total_equity
+    components:
+      - net_income
+      - total_equity
+
+  - id: roa
+    label: Return on Assets
+    aliases:
+      - roa
+      - return on assets
+    tags: []
+    period_type: derived
+    statement: IS
+    formula: net_income / total_assets
+    components:
+      - net_income
+      - total_assets
+
+  - id: cash_runway_months
+    label: Cash Runway (Months)
+    aliases:
+      - cash runway
+      - runway months
+      - burn rate runway
+    tags: []
+    period_type: derived
+    statement: CF
+    formula: cash_and_equivalents / (abs(operating_cash_flow) / period_months)
+    components:
+      - cash_and_equivalents
+      - operating_cash_flow
+    notes: Only meaningful when operating_cash_flow is negative (net cash burn); compute in Python.

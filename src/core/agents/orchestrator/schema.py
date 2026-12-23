@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 
 class ActionType(str, Enum):
     USE_CACHE = "use_cache"
+    ONTOLOGY_LOOKUP = "ontology_lookup"
     SQL_QUERY = "sql_query"
     RAG_SEARCH = "rag_search"
     PYTHON_MATH = "python_math"
@@ -45,6 +46,9 @@ class OrchestratorInput(TypedDict):
     query: NotRequired[str]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
 
 
 class OrchestratorOutputState(TypedDict):
@@ -59,5 +63,8 @@ class OrchestratorState(TypedDict):
     query: NotRequired[str]
     history: NotRequired[list[dict[str, Any]]]
     active_context: NotRequired[dict[str, Any]]
+    current_date: NotRequired[str]
+    current_year: NotRequired[int]
+    latest_db_filing_date: NotRequired[str | None]
     execution_waves: NotRequired[list[dict[str, Any]]]
     strategy_summary: NotRequired[str]

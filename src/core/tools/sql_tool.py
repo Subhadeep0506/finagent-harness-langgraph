@@ -2,9 +2,11 @@ import json
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langgraph.config import get_stream_writer
 
 from src.config.settings import settings
 from src.lib.llm import ModelRouter
+from src.lib.ontology import OntologyMatch, match_query
 from src.lib.sql import StructuredQuerySpec, TABLE_COLUMNS, execute_structured_query
 
 _SQL_PLANNER_PROMPT = """You build structured, read-only queries against SEC EDGAR PostgreSQL tables:
@@ -24,7 +26,11 @@ When filtering `sub.name` with `ILIKE`, NEVER include punctuation or legal suffi
 Use fully qualified column names (e.g. 'sub.cik', 'num.tag'). Never write raw SQL."""
 
 
-def _curate_sql_result(result: dict[str, Any], max_preview: int = 50) -> dict[str, Any]:
+def _curate_sql_result(
+    result: dict[str, Any],
+    max_preview: int = 50,
+    ontology_match: OntologyMatch | None = None,
+) -> dict[str, Any]:
     rows = result.get("rows") or []
     preview = rows[:max_preview]
     citations: list[dict[str, Any]] = []
@@ -55,6 +61,7 @@ def _curate_sql_result(result: dict[str, Any], max_preview: int = 50) -> dict[st
             "params": result.get("params") or {},
             "rows": preview,
             "error": result.get("error"),
+            "ontology_matches": ontology_match.summary_dict() if ontology_match is not None else None,
         },
         "summary": (
             f"SQL error: {result['error']}"
@@ -65,13 +72,26 @@ def _curate_sql_result(result: dict[str, Any], max_preview: int = 50) -> dict[st
     }
 
 
+def _build_ontology_query_text(task: dict[str, Any], active_context: dict[str, Any]) -> str:
+    parts = [
+        str(task.get("query") or "").strip(),
+        str(task.get("instructions") or "").strip(),
+    ]
+    if active_context.get("sector"):
+        parts.append(str(active_context["sector"]))
+    return " ".join(p for p in parts if p)
+
+
 async def _plan_spec(
     task: dict[str, Any],
     upstream_results: list[dict[str, Any]],
     active_context: dict[str, Any],
+    ontology_match: OntologyMatch | None = None,
     previous_error: str | None = None,
 ) -> StructuredQuerySpec:
     parts = [f"Task:\n{json.dumps(task, default=str)}"]
+    if ontology_match is not None and ontology_match.prompt_context:
+        parts.append(f"Ontology guidance:\n{ontology_match.prompt_context}")
     if upstream_results:
         parts.append(f"Upstream results:\n{json.dumps(upstream_results, default=str)[:4000]}")
     if active_context:
@@ -104,19 +124,47 @@ async def sql_tool(
         result = await execute_structured_query(spec)
         return _curate_sql_result(result.model_dump(mode="json"))
 
+    ontology_match = match_query(_build_ontology_query_text(task, active_context))
+    summary_dict = ontology_match.summary_dict()
+    try:
+        writer = get_stream_writer()
+        writer({
+            "node": "ontology",
+            "status": "completed",
+            "fragment_id": task.get("fragment_id", ""),
+            "metrics": summary_dict["metrics"],
+            "components": summary_dict["components"],
+            "tags": summary_dict["tags"],
+            "sectors": summary_dict["sectors"],
+            "incidents": summary_dict["incidents"],
+        })
+    except RuntimeError:
+        pass
+    fallback_tags = ontology_match.all_tags()
     last_error: str | None = None
     for attempt in range(2):
-        spec = await _plan_spec(task, upstream_results, active_context, previous_error=last_error)
+        spec = await _plan_spec(
+            task,
+            upstream_results,
+            active_context,
+            ontology_match=ontology_match,
+            previous_error=last_error,
+        )
         result = await execute_structured_query(spec)
         if result.ok and (result.row_count > 0 or attempt == 1):
-            return _curate_sql_result(result.model_dump(mode="json"))
+            return _curate_sql_result(result.model_dump(mode="json"), ontology_match=ontology_match)
         if result.ok and result.row_count == 0:
+            tag_hint = (
+                f" Try alternative ontology XBRL tags via 'in': {fallback_tags}."
+                if fallback_tags
+                else ""
+            )
             last_error = (
                 f"Previous query executed cleanly but returned 0 rows: {result.sql} "
                 f"with params {result.params}. Broaden sub.name ILIKE (drop suffixes/punctuation like 'Inc.', 'Corp.'), "
-                "relax overly strict tag/fy/form filters, or filter by sub.cik."
+                f"relax overly strict tag/fy/form filters, or filter by sub.cik.{tag_hint}"
             )
         else:
             last_error = result.error
 
-    return _curate_sql_result(result.model_dump(mode="json"))
+    return _curate_sql_result(result.model_dump(mode="json"), ontology_match=ontology_match)

@@ -63,6 +63,13 @@ export interface SqlEvidence {
   latencyMs: number;
   columns: string[];
   definitions?: { tag: string; definition: string }[];
+  ontologyMatches?: {
+    metrics?: string[];
+    components?: string[];
+    tags?: string[];
+    sectors?: string[];
+    incidents?: string[];
+  };
   rows: (string | number)[][];
 }
 
@@ -110,6 +117,9 @@ export interface PythonEvidence {
   title: string;
   code: string;
   latencyMs: number;
+  sandboxId?: string;
+  exitCode?: number;
+  timedOut?: boolean;
   variables: { name: string; value: string }[];
   result: string;
 }
@@ -199,6 +209,24 @@ export interface AssistantMessage {
   liveCitations?: { label: string; url?: string }[];
   followUps?: string[];
   chartPayload?: Record<string, unknown> | null;
+  usage?: {
+    input_tokens: number;
+    output_tokens: number;
+    thinking_tokens?: number;
+    total_tokens: number;
+    estimated_cost_usd: number;
+    by_model?: Record<
+      string,
+      {
+        input_tokens: number;
+        output_tokens: number;
+        thinking_tokens?: number;
+        total_tokens: number;
+        calls: number;
+        estimated_cost_usd: number;
+      }
+    >;
+  } | null;
 }
 
 export type Message = UserMessage | AssistantMessage;

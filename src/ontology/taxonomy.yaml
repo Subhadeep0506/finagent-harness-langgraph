@@ -1,0 +1,270 @@
+sectors:
+  - id: biotech_pharma
+    label: Biotechnology & Pharmaceuticals
+    aliases:
+      - biotech
+      - biotechnology
+      - pharma
+      - pharmaceutical
+      - pharmaceuticals
+      - drugmakers
+    sic_ranges:
+      - low: 2830
+        high: 2836
+
+  - id: healthcare
+    label: Healthcare
+    aliases:
+      - healthcare
+      - health care
+      - medical devices
+      - hospitals
+      - life sciences
+    sic_ranges:
+      - low: 2830
+        high: 2836
+      - low: 3841
+        high: 3851
+      - low: 8000
+        high: 8099
+
+  - id: software_saas
+    label: Software & SaaS
+    aliases:
+      - software
+      - saas
+      - cloud
+      - enterprise software
+      - tech services
+    sic_ranges:
+      - low: 7370
+        high: 7379
+
+  - id: semiconductors
+    label: Semiconductors
+    aliases:
+      - semiconductor
+      - semiconductors
+      - chipmakers
+      - chips
+    sic_ranges:
+      - low: 3674
+        high: 3674
+
+  - id: banks_regional
+    label: Banks & Depository Institutions
+    aliases:
+      - bank
+      - banks
+      - banking
+      - regional bank
+      - regional banks
+      - commercial banks
+    sic_ranges:
+      - low: 6020
+        high: 6036
+
+  - id: financials
+    label: Financials & Insurance
+    aliases:
+      - financial
+      - financials
+      - finance
+      - insurance
+      - asset management
+    sic_ranges:
+      - low: 6000
+        high: 6411
+
+  - id: reits
+    label: Real Estate & REITs
+    aliases:
+      - reit
+      - reits
+      - real estate
+    sic_ranges:
+      - low: 6500
+        high: 6798
+
+  - id: energy_oil_gas
+    label: Energy, Oil & Gas
+    aliases:
+      - energy
+      - oil
+      - gas
+      - oil and gas
+      - petroleum
+    sic_ranges:
+      - low: 1300
+        high: 1389
+      - low: 2911
+        high: 2911
+
+  - id: retail
+    label: Retail Trade
+    aliases:
+      - retail
+      - retailers
+      - ecommerce
+      - e-commerce
+    sic_ranges:
+      - low: 5200
+        high: 5999
+
+  - id: autos
+    label: Automotive
+    aliases:
+      - auto
+      - autos
+      - automotive
+      - ev
+      - electric vehicles
+    sic_ranges:
+      - low: 3711
+        high: 3714
+
+  - id: aerospace_defense
+    label: Aerospace & Defense
+    aliases:
+      - aerospace
+      - defense
+      - airlines
+    sic_ranges:
+      - low: 3720
+        high: 3769
+      - low: 4512
+        high: 4512
+
+  - id: telecom
+    label: Telecommunications
+    aliases:
+      - telecom
+      - telecommunications
+      - wireless
+    sic_ranges:
+      - low: 4812
+        high: 4899
+
+  - id: utilities
+    label: Utilities
+    aliases:
+      - utility
+      - utilities
+      - electric utilities
+      - power
+    sic_ranges:
+      - low: 4900
+        high: 4991
+
+incidents_8k:
+  - id: material_agreement
+    label: Entry into a Material Definitive Agreement
+    item_code: "1.01"
+    aliases:
+      - material agreement
+      - definitive agreement
+      - credit facility
+      - acquisition agreement
+    footnote_sections:
+      - Commitments and Contingencies
+      - Subsequent Events
+
+  - id: bankruptcy
+    label: Bankruptcy or Receivership
+    item_code: "1.03"
+    aliases:
+      - bankruptcy
+      - chapter 11
+      - receivership
+      - insolvency
+    footnote_sections:
+      - Going Concern
+      - Bankruptcy
+
+  - id: earnings_release
+    label: Results of Operations and Financial Condition
+    item_code: "2.02"
+    aliases:
+      - earnings release
+      - quarterly results
+      - earnings call
+      - guidance update
+    footnote_sections:
+      - Results of Operations
+
+  - id: debt_obligation
+    label: Creation of Direct Financial Obligation
+    item_code: "2.03"
+    aliases:
+      - new debt
+      - debt issuance
+      - bond offering
+      - loan agreement
+    footnote_sections:
+      - Debt
+      - Long-Term Debt
+
+  - id: triggering_event_default
+    label: Triggering Events That Accelerate a Direct Financial Obligation
+    item_code: "2.04"
+    aliases:
+      - default
+      - debt default
+      - covenant breach
+      - acceleration
+      - triggering event
+    footnote_sections:
+      - Debt
+      - Covenants
+
+  - id: restructuring
+    label: Costs Associated with Exit or Disposal Activities
+    item_code: "2.05"
+    aliases:
+      - restructuring
+      - layoffs
+      - workforce reduction
+      - exit activity
+      - severance
+    footnote_sections:
+      - Restructuring
+      - Exit and Disposal Activities
+
+  - id: material_impairment
+    label: Material Impairments
+    item_code: "2.06"
+    aliases:
+      - impairment
+      - write-down
+      - writedown
+      - goodwill impairment
+    footnote_sections:
+      - Goodwill and Intangible Assets
+      - Impairment
+
+  - id: leadership_change
+    label: Departure/Appointment of Directors or Principal Officers
+    item_code: "5.02"
+    aliases:
+      - ceo departure
+      - cfo resignation
+      - executive change
+      - board appointment
+    footnote_sections:
+      - Management
+
+  - id: other_events
+    label: Other Events
+    item_code: "8.01"
+    aliases:
+      - lawsuit
+      - litigation
+      - settlement
+      - regulatory investigation
+      - going concern
+      - recall
+      - incident
+    footnote_sections:
+      - Commitments and Contingencies
+      - Legal Proceedings
+      - Going Concern
