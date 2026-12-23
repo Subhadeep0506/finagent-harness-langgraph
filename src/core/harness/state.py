@@ -42,6 +42,7 @@ class HarnessState(TypedDict):
     require_execution_approval: NotRequired[bool]
 
     fragments: NotRequired[list[dict[str, Any]]]
+    planner_form: NotRequired[dict[str, Any]]
     fragment_plans: NotRequired[list[dict[str, Any]]]
     plan_summary: NotRequired[str]
     execution_waves: NotRequired[list[dict[str, Any]]]

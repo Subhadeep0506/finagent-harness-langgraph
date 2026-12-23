@@ -13,6 +13,7 @@ from src.api.routers import (
     messages_router,
     sessions_router,
     tool_calls_router,
+    traces_router,
     users_router,
 )
 from src.config.settings import settings
@@ -77,6 +78,7 @@ def create_app() -> FastAPI:
     app.include_router(approvals_router, prefix=API_V1_PREFIX)
     app.include_router(events_router, prefix=API_V1_PREFIX)
     app.include_router(tool_calls_router, prefix=API_V1_PREFIX)
+    app.include_router(traces_router, prefix=API_V1_PREFIX)
     app.include_router(chat_router, prefix=API_V1_PREFIX)
     app.include_router(edgar_router, prefix=API_V1_PREFIX)
     app.include_router(memory_router, prefix=API_V1_PREFIX)

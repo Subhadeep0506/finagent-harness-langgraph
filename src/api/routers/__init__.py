@@ -8,6 +8,7 @@ from src.api.routers.memory import router as memory_router
 from src.api.routers.messages import router as messages_router
 from src.api.routers.sessions import router as sessions_router
 from src.api.routers.tool_calls import router as tool_calls_router
+from src.api.routers.traces import router as traces_router
 from src.api.routers.users import router as users_router
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "approvals_router",
     "events_router",
     "tool_calls_router",
+    "traces_router",
     "chat_router",
     "edgar_router",
     "memory_router",

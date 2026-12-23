@@ -19,6 +19,8 @@ from src.model.enums import ApprovalStatus, EventType, MessageRole
 
 logger = logging.getLogger(__name__)
 _PENDING_USAGE: dict[str, TokenUsageSummary] = {}
+_PENDING_TRACE_ID: dict[str, str] = {}
+_PENDING_SPANS: dict[str, list[dict[str, Any]]] = {}
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
@@ -289,14 +291,42 @@ def _snapshot_to_response(thread_id: str, snapshot: Any) -> ChatStateResponse:
     )
 
 
+def _persist_trace_spans(
+    thread_id: str,
+    message_id: str | None,
+    spans: list[dict[str, Any]],
+) -> None:
+    session_uuid = _parse_session_uuid(thread_id)
+    if session_uuid is None or not spans:
+        return
+    msg_uuid = _parse_session_uuid(message_id) if message_id else None
+    try:
+        with SessionLocal() as db:
+            if crud.get_session(db, session_uuid) is None:
+                return
+            rows = [
+                {
+                    **span,
+                    "session_id": session_uuid,
+                    "message_id": msg_uuid,
+                }
+                for span in spans
+            ]
+            crud.bulk_create_trace_spans(db, rows)
+    except Exception:
+        logger.debug("Skipping trace_spans persistence for thread %s", thread_id, exc_info=True)
+
+
 async def _stream_graph_run(
     graph: CompiledStateGraph,
     graph_input: Any,
     thread_id: str,
 ) -> AsyncIterator[str]:
-    usage_cb = TurnUsageCallbackHandler()
+    trace_id = _PENDING_TRACE_ID.pop(thread_id, None) or str(uuid.uuid4())
+    prior_spans = _PENDING_SPANS.pop(thread_id, [])
+    usage_cb = TurnUsageCallbackHandler(trace_id=trace_id)
     config = {"configurable": {"thread_id": thread_id}, "callbacks": [usage_cb]}
-    yield _format_sse("start", {"thread_id": thread_id})
+    yield _format_sse("start", {"thread_id": thread_id, "trace_id": trace_id})
     try:
         async for chunk in graph.astream(
             graph_input,
@@ -317,20 +347,53 @@ async def _stream_graph_run(
                 interrupts = data["__interrupt__"]
                 if interrupts:
                     payload = interrupts[0].value if hasattr(interrupts[0], "value") else interrupts[0]
+                    usage_cb.record_custom_span(
+                        name=f"interrupt:{payload.get('stage', 'hitl') if isinstance(payload, dict) else 'hitl'}",
+                        span_type="gate",
+                        status="interrupted",
+                        outputs=payload if isinstance(payload, dict) else {"value": payload},
+                    )
                     if isinstance(payload, dict):
                         await asyncio.to_thread(_persist_interrupt, thread_id, payload)
                     yield _format_sse("interrupt", {"thread_id": thread_id, "interrupt": payload})
 
         snapshot = await graph.aget_state(config)
         final_resp = _snapshot_to_response(thread_id, snapshot)
+        raw_values = getattr(snapshot, "values", None)
+        state_snapshot = dict(raw_values) if isinstance(raw_values, dict) else None
         combined_usage = merge_usage(_PENDING_USAGE.pop(thread_id, None), usage_cb.summary())
         if final_resp.status == "interrupted":
+            if state_snapshot is not None:
+                stage = (
+                    final_resp.interrupt.get("stage", "hitl")
+                    if isinstance(final_resp.interrupt, dict)
+                    else "hitl"
+                )
+                usage_cb.record_custom_span(
+                    name=f"graph_state:interrupt:{stage}",
+                    span_type="state",
+                    status="interrupted",
+                    outputs=state_snapshot,
+                    max_payload_chars=64_000,
+                )
             _PENDING_USAGE[thread_id] = combined_usage
+            _PENDING_TRACE_ID[thread_id] = trace_id
+            _PENDING_SPANS[thread_id] = [*prior_spans, *usage_cb.spans()]
         else:
+            if state_snapshot is not None:
+                usage_cb.record_custom_span(
+                    name="graph_state",
+                    span_type="state",
+                    status="error" if final_resp.status == "aborted" else "ok",
+                    outputs=state_snapshot,
+                    max_payload_chars=64_000,
+                )
+            combined_spans = [*prior_spans, *usage_cb.spans()]
             if combined_usage.total_tokens > 0:
                 final_resp.usage = combined_usage.model_dump(mode="json")
             msg_id = await asyncio.to_thread(_persist_assistant_turn, thread_id, final_resp)
             final_resp.message_id = msg_id
+            await asyncio.to_thread(_persist_trace_spans, thread_id, msg_id, combined_spans)
             yield _format_sse("complete", final_resp.model_dump(mode="json"))
     except Exception as exc:
         logger.exception("Harness stream failed for thread %s", thread_id)

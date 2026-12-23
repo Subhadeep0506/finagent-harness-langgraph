@@ -16,12 +16,15 @@ class ActionType(str, Enum):
 
 
 class TaskSpec(BaseModel):
+    task_id: str = ""
     fragment_id: str
     query: str
     action: ActionType
     tools: list[str] = Field(default_factory=list)
+    mode: str = "parallel"
     priority: int = Field(default=1, ge=1)
     depends_on: list[str] = Field(default_factory=list)
+    context: dict[str, Any] = Field(default_factory=dict)
     instructions: str = ""
     rationale: str = ""
     scrape: bool = False
@@ -41,6 +44,7 @@ class OrchestratorOutput(BaseModel):
 
 class OrchestratorInput(TypedDict):
     fragments: list[dict[str, Any]]
+    planner_form: NotRequired[dict[str, Any]]
     fragment_plans: NotRequired[list[dict[str, Any]]]
     plan_summary: NotRequired[str]
     query: NotRequired[str]
@@ -58,6 +62,7 @@ class OrchestratorOutputState(TypedDict):
 
 class OrchestratorState(TypedDict):
     fragments: list[dict[str, Any]]
+    planner_form: NotRequired[dict[str, Any]]
     fragment_plans: NotRequired[list[dict[str, Any]]]
     plan_summary: NotRequired[str]
     query: NotRequired[str]

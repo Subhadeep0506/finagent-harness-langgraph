@@ -10,6 +10,7 @@ from src.model.message import Message  # noqa: F401
 from src.model.approval import Approval  # noqa: F401
 from src.model.events import Event  # noqa: F401
 from src.model.tool_call import ToolCall  # noqa: F401
+from src.model.trace_span import TraceSpan  # noqa: F401
 from src.model.sec_edgar import Sub, Tag, Num, Pre  # noqa: F401
 
 logger = logging.getLogger(__name__)
@@ -21,6 +22,7 @@ _APP_TABLES = {
     "approvals",
     "events",
     "tool_calls",
+    "trace_spans",
 }
 
 

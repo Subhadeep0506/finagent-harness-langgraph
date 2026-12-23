@@ -1,9 +1,11 @@
 import json
 import time
+import uuid
 from collections.abc import Awaitable, Callable
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_core.runnables import RunnableConfig
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
@@ -43,7 +45,7 @@ def _format_worker_input(state: ExecutorWorkerState) -> str:
     if state.get("active_context"):
         parts.append(f"Active context:\n{json.dumps(state['active_context'], default=str)}")
     if state.get("history"):
-        parts.append(f"Recent conversation history:\n{json.dumps(state['history'][-6:], default=str)}")
+        parts.append(f"Recent conversation history:\n{json.dumps(state['history'], default=str)}")
     return "\n\n".join(parts)
 
 
@@ -64,11 +66,31 @@ def dispatch_wave(state: ExecutorState) -> list[Send] | str:
         for r in (state.get("raw_results") or [])
     ]
     prior_by_id = {r.get("fragment_id"): r for r in prior_results}
+    full_history = state.get("history") or []
+    full_active_context = state.get("active_context") or {}
 
     sends: list[Send] = []
     for idx, task in enumerate(tasks):
-        dep_ids = task.get("depends_on") or []
+        ctx_spec = task.get("context") if isinstance(task.get("context"), dict) else None
+        action = task.get("action", "")
+
+        if ctx_spec is not None:
+            dep_ids = ctx_spec.get("upstream_ids") or task.get("depends_on") or []
+            max_turns = max(0, int(ctx_spec.get("max_history_turns", 0) or 0))
+            scoped_history = full_history[-max_turns:] if (ctx_spec.get("include_history") and max_turns > 0) else []
+            scoped_active_context = full_active_context if ctx_spec.get("include_active_context", True) else {}
+            keep_cache_hits = bool(ctx_spec.get("include_cache_hits")) or action == ActionType.USE_CACHE.value
+        else:
+            dep_ids = task.get("depends_on") or []
+            scoped_history = full_history[-6:]
+            scoped_active_context = full_active_context
+            keep_cache_hits = True
+
         upstream = [prior_by_id[d] for d in dep_ids if d in prior_by_id]
+        frag = dict(_find_fragment(fragments, task.get("fragment_id", "")))
+        if not keep_cache_hits and "cache_hits" in frag:
+            frag.pop("cache_hits", None)
+
         sends.append(
             Send(
                 "run_task",
@@ -76,11 +98,11 @@ def dispatch_wave(state: ExecutorState) -> list[Send] | str:
                     "task": task,
                     "wave": wave_obj.get("wave", wave_idx + 1),
                     "index": idx,
-                    "fragment": _find_fragment(fragments, task.get("fragment_id", "")),
+                    "fragment": frag,
                     "upstream_results": upstream,
                     "query": state.get("query", ""),
-                    "history": state.get("history") or [],
-                    "active_context": state.get("active_context") or {},
+                    "history": scoped_history,
+                    "active_context": scoped_active_context,
                     "current_date": state.get("current_date"),
                     "current_year": state.get("current_year"),
                     "latest_db_filing_date": state.get("latest_db_filing_date"),
@@ -105,9 +127,70 @@ def finalize_execution_node(state: ExecutorState) -> ExecutorOutputState:
     return {"execution_results": cleaned}
 
 
+def _get_callbacks(config: RunnableConfig | None) -> tuple[list[Any], uuid.UUID | None]:
+    if not isinstance(config, dict):
+        return [], None
+    raw_cb = config.get("callbacks")
+    handlers: list[Any] = []
+    parent_id = None
+    if hasattr(raw_cb, "handlers") and isinstance(raw_cb.handlers, list):
+        handlers = list(raw_cb.handlers)
+        parent_id = getattr(raw_cb, "parent_run_id", None)
+    elif isinstance(raw_cb, list):
+        handlers = list(raw_cb)
+    if parent_id is None:
+        parent_id = config.get("run_id")
+    if parent_id is not None and not isinstance(parent_id, uuid.UUID):
+        try:
+            parent_id = uuid.UUID(str(parent_id))
+        except Exception:
+            parent_id = None
+    return [h for h in handlers if hasattr(h, "on_tool_start") and hasattr(h, "on_tool_end")], parent_id
+
+
+async def _emit_tool_start(
+    callbacks: list[Any],
+    parent_run_id: uuid.UUID | None,
+    *,
+    name: str,
+    inputs: dict[str, Any],
+) -> uuid.UUID:
+    tool_run_id = uuid.uuid4()
+    for cb in callbacks:
+        try:
+            await cb.on_tool_start(
+                {"name": name},
+                json.dumps(inputs, default=str),
+                run_id=tool_run_id,
+                parent_run_id=parent_run_id,
+                name=name,
+                inputs=inputs,
+            )
+        except Exception:
+            pass
+    return tool_run_id
+
+
+async def _emit_tool_end(callbacks: list[Any], tool_run_id: uuid.UUID, output: Any) -> None:
+    for cb in callbacks:
+        try:
+            await cb.on_tool_end(output, run_id=tool_run_id)
+        except Exception:
+            pass
+
+
+async def _emit_tool_error(callbacks: list[Any], tool_run_id: uuid.UUID, error: BaseException) -> None:
+    for cb in callbacks:
+        try:
+            await cb.on_tool_error(error, run_id=tool_run_id)
+        except Exception:
+            pass
+
+
 def _make_run_task_node(tool_registry: dict[str, ToolHandler]):
     async def run_task_node(
         state: ExecutorWorkerState,
+        config: RunnableConfig | None = None,
         *,
         store: BaseStore | None = None,
     ) -> dict[str, list[dict[str, Any]]]:
@@ -118,8 +201,9 @@ def _make_run_task_node(tool_registry: dict[str, ToolHandler]):
         action = task.get("action", "")
         writer({"node": "executor", "status": "running", "fragment_id": frag_id, "action": action, "wave": state["wave"]})
 
+        callbacks, parent_run_id = _get_callbacks(config)
         try:
-            result = await _execute_task(state, tool_registry, store, started)
+            result = await _execute_task(state, tool_registry, store, started, callbacks, parent_run_id)
         except Exception as exc:
             latency_ms = int((time.perf_counter() - started) * 1000)
             result = TaskExecutionResult(
@@ -150,16 +234,32 @@ async def _execute_task(
     tool_registry: dict[str, ToolHandler],
     store: BaseStore | None,
     started: float,
+    callbacks: list[Any] | None = None,
+    parent_run_id: uuid.UUID | None = None,
 ) -> TaskExecutionResult:
     task = state["task"]
     frag_id = task.get("fragment_id", "")
     action = task.get("action", "")
+    cbs = callbacks or []
 
     if action == ActionType.USE_CACHE.value:
         hits = state["fragment"].get("cache_hits") or []
         top_hit = hits[0] if hits else None
+        tool_run_id = await _emit_tool_start(
+            cbs,
+            parent_run_id,
+            name="cache_tool",
+            inputs={"fragment_id": frag_id, "query": task.get("query", "")},
+        )
         latency_ms = int((time.perf_counter() - started) * 1000)
         if top_hit is not None:
+            out = {
+                "cache_id": top_hit.get("id"),
+                "query": top_hit.get("query", ""),
+                "score": top_hit.get("semantic_score") or top_hit.get("score"),
+                "result": top_hit.get("result"),
+            }
+            await _emit_tool_end(cbs, tool_run_id, out)
             return TaskExecutionResult(
                 fragment_id=frag_id,
                 action=action,
@@ -167,8 +267,10 @@ async def _execute_task(
                 output=top_hit.get("result"),
                 summary=f"Resolved from semantic cache (match: {top_hit.get('query', '')}).",
                 citations=[{"source": "cache", "cache_id": top_hit.get("id")}],
+                tool_calls=[{"tool": "cache_tool", "status": ExecutionStatus.CACHED.value}],
                 latency_ms=latency_ms,
             )
+        await _emit_tool_end(cbs, tool_run_id, {"hit": False})
 
     if action == ActionType.ASK_CLARIFICATION.value:
         latency_ms = int((time.perf_counter() - started) * 1000)
@@ -183,13 +285,24 @@ async def _execute_task(
     if action == ActionType.MEMORY_WRITE.value:
         user_id = str((state.get("active_context") or {}).get("user_id", "default"))
         value = {"query": task.get("query", ""), "fragment_id": frag_id}
+        tool_run_id = await _emit_tool_start(
+            cbs,
+            parent_run_id,
+            name="memory_tool",
+            inputs={"user_id": user_id, **value},
+        )
         if store is not None:
-            await aput_memory(store, user_id, frag_id or "note", value, MemoryNamespace.PREFERENCES)
+            try:
+                await aput_memory(store, user_id, frag_id or "note", value, MemoryNamespace.PREFERENCES)
+            except Exception as exc:
+                await _emit_tool_error(cbs, tool_run_id, exc)
+                raise
             summary = "Saved preference to user memory."
             status = ExecutionStatus.SUCCESS
         else:
             summary = "No store attached; memory write queued."
             status = ExecutionStatus.PENDING_TOOL
+        await _emit_tool_end(cbs, tool_run_id, {"status": status.value, "summary": summary, "value": value})
         latency_ms = int((time.perf_counter() - started) * 1000)
         return TaskExecutionResult(
             fragment_id=frag_id,
@@ -202,14 +315,34 @@ async def _execute_task(
         )
 
     handler = tool_registry.get(action)
+    resolved_tool_name = (task.get("tools") or [None])[0] or action
     if handler is None:
         for tool_name in task.get("tools") or []:
             if tool_name in tool_registry:
                 handler = tool_registry[tool_name]
+                resolved_tool_name = tool_name
                 break
 
     if handler is not None:
-        tool_out = await handler(task, state["upstream_results"], state["active_context"])
+        tool_inputs = {
+            "action": action,
+            "fragment_id": frag_id,
+            "query": task.get("query"),
+            "instructions": task.get("instructions"),
+            "upstream_count": len(state["upstream_results"]),
+        }
+        tool_run_id = await _emit_tool_start(
+            cbs,
+            parent_run_id,
+            name=str(resolved_tool_name),
+            inputs=tool_inputs,
+        )
+        try:
+            tool_out = await handler(task, state["upstream_results"], state["active_context"])
+        except Exception as exc:
+            await _emit_tool_error(cbs, tool_run_id, exc)
+            raise
+        await _emit_tool_end(cbs, tool_run_id, tool_out)
         latency_ms = int((time.perf_counter() - started) * 1000)
         return TaskExecutionResult(
             fragment_id=frag_id,
@@ -218,7 +351,7 @@ async def _execute_task(
             output=tool_out.get("output", tool_out),
             summary=str(tool_out.get("summary", "Executed tool successfully.")),
             citations=list(tool_out.get("citations") or []),
-            tool_calls=[{"tool": action, "status": ExecutionStatus.SUCCESS.value}],
+            tool_calls=[{"tool": str(resolved_tool_name), "status": ExecutionStatus.SUCCESS.value}],
             latency_ms=latency_ms,
         )
 

@@ -46,6 +46,13 @@ from src.crud.tool_call import (
     mark_tool_call_running,
     timeout_tool_call,
 )
+from src.crud.trace_span import (
+    bulk_create_trace_spans,
+    link_orphaned_spans_to_message,
+    list_session_trace_summaries,
+    list_spans_for_message,
+    list_spans_for_session,
+)
 from src.crud.user import (
     create_user,
     delete_user,
@@ -76,4 +83,7 @@ __all__ = [
     "get_tool_call", "list_tool_calls_for_message", "list_tool_calls_by_fragment",
     "create_tool_call", "mark_tool_call_running", "complete_tool_call",
     "fail_tool_call", "timeout_tool_call", "delete_tool_call",
+    # TraceSpan
+    "bulk_create_trace_spans", "list_spans_for_message", "list_spans_for_session",
+    "list_session_trace_summaries", "link_orphaned_spans_to_message",
 ]

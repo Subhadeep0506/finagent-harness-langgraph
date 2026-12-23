@@ -10,8 +10,8 @@ from langchain_core.exceptions import OutputParserException
 
 from src.api.routers.memory import router as memory_router
 from src.core.agents.curator.agent import _enforce_grounding_guard
-from src.core.agents.orchestrator.agent import orchestrator_node
-from src.core.agents.orchestrator.schema import OrchestratorOutput
+from src.core.agents.planner.agent import planner_node
+from src.core.agents.planner.schema import PlannerForm, PlannerOutput
 from src.core.harness.graph import prepare_turn_node
 from src.core.tools.code_execute_tool import _curate_sandbox_result
 from src.lib.storage.memory import MemoryStoreManager
@@ -45,14 +45,17 @@ class TestTemporalContext(unittest.TestCase):
         self.assertEqual(out["latest_db_filing_date"], "2025-10-31")
 
 
-class TestOrchestratorRetryAndCuratorGuard(unittest.TestCase):
-    def test_orchestrator_retries_on_output_parser_exception(self) -> None:
+class TestPlannerRetryAndCuratorGuard(unittest.TestCase):
+    def test_planner_retries_on_output_parser_exception(self) -> None:
         calls: list[dict] = []
-        valid_out = OrchestratorOutput(
-            requires_computation=False,
-            requires_live_web=False,
-            execution_waves=[],
-            strategy_summary="ok",
+        valid_out = PlannerOutput(
+            form=PlannerForm(
+                requires_computation=False,
+                requires_live_web=False,
+                tasks=[],
+                run_curator=True,
+                run_cache_write=False,
+            )
         )
 
         class _FakeRouter:
@@ -68,11 +71,11 @@ class TestOrchestratorRetryAndCuratorGuard(unittest.TestCase):
                 return mock_llm
 
         with (
-            patch("src.core.agents.orchestrator.agent.ModelRouter", _FakeRouter),
-            patch("src.core.agents.orchestrator.agent.get_stream_writer", return_value=lambda _x: None),
+            patch("src.core.agents.planner.agent.ModelRouter", _FakeRouter),
+            patch("src.core.agents.planner.agent.get_stream_writer", return_value=lambda _x: None),
         ):
             res = asyncio.run(
-                orchestrator_node(
+                planner_node(
                     {
                         "query": "test",
                         "fragments": [{"fragment_id": "f1", "query": "test"}],
@@ -84,11 +87,12 @@ class TestOrchestratorRetryAndCuratorGuard(unittest.TestCase):
             )
 
         self.assertEqual(len(calls), 2)
-        self.assertEqual(calls[0]["max_tokens"], 8192)
+        self.assertEqual(calls[0]["max_tokens"], 4096)
         self.assertTrue(calls[0]["thinking"])
         self.assertEqual(calls[0]["thinking_complexity"], "low")
         self.assertFalse(calls[1]["thinking"])
-        self.assertEqual(res["strategy_summary"], "ok")
+        self.assertIn("planner_form", res)
+        self.assertIn("curator=on, cache_write=off", res["plan_summary"])
 
     def test_curator_guard_strips_sec_edgar_on_zero_rows(self) -> None:
         citations = [

@@ -12,6 +12,7 @@ from src.model.message import Message
 from src.model.sec_edgar import Num, Pre, Sub, Tag
 from src.model.session import Session
 from src.model.tool_call import ToolCall
+from src.model.trace_span import TraceSpan
 from src.model.user import User
 
 __all__ = [
@@ -22,6 +23,7 @@ __all__ = [
     "Approval",
     "Event",
     "ToolCall",
+    "TraceSpan",
     # SEC EDGAR tables (read-only)
     "Sub",
     "Tag",

@@ -172,6 +172,7 @@ async def prepare_turn_node(state: HarnessState) -> dict[str, Any]:
         "latest_db_filing_date": temporal["latest_db_filing_date"],
         "history": [{"role": "user", "content": state["query"]}],
         "fragments": [],
+        "planner_form": {},
         "fragment_plans": [],
         "plan_summary": "",
         "execution_waves": [],
@@ -282,6 +283,7 @@ def after_planner_gate_node(state: HarnessState) -> dict[str, Any]:
     response = interrupt({
         "stage": InterruptStage.AFTER_PLANNER.value,
         "reason": "plan_review",
+        "planner_form": state.get("planner_form") or {},
         "plan_summary": state.get("plan_summary", ""),
         "fragment_plans": enriched_plans,
         "fragments": state.get("fragments") or [],
@@ -307,6 +309,8 @@ def after_planner_gate_node(state: HarnessState) -> dict[str, Any]:
         }
 
     updates: dict[str, Any] = {"approvals": approvals}
+    if isinstance(response, dict) and isinstance(response.get("planner_form"), dict):
+        updates["planner_form"] = response["planner_form"]
     if isinstance(response, dict) and isinstance(response.get("fragment_plans"), list):
         updates["fragment_plans"] = response["fragment_plans"]
     elif isinstance(response, dict) and isinstance(response.get("modes"), dict):
@@ -330,6 +334,30 @@ def after_planner_gate_node(state: HarnessState) -> dict[str, Any]:
             updates["fragments"] = [
                 f for f in (state.get("fragments") or []) if f.get("fragment_id") not in skipped_ids
             ]
+
+        existing_form = updates.get("planner_form") or state.get("planner_form")
+        if isinstance(existing_form, dict) and isinstance(existing_form.get("tasks"), list):
+            synced_tasks: list[dict[str, Any]] = []
+            for task in existing_form["tasks"]:
+                fid = str(task.get("fragment_id") or "")
+                mode = str(modes.get(fid, "")).lower()
+                if mode == "skip":
+                    continue
+                if mode == "cache":
+                    synced_tasks.append({
+                        **task,
+                        "action": ActionType.USE_CACHE.value,
+                        "tools": ["cache_tool"],
+                    })
+                elif mode == "fresh" and task.get("action") == ActionType.USE_CACHE.value:
+                    synced_tasks.append({
+                        **task,
+                        "action": ActionType.SQL_QUERY.value,
+                        "tools": ["sql_tool"],
+                    })
+                else:
+                    synced_tasks.append(task)
+            updates["planner_form"] = {**existing_form, "tasks": synced_tasks}
     if feedback:
         existing_summary = state.get("plan_summary", "")
         updates["plan_summary"] = f"{existing_summary}\nUser feedback: {feedback}".strip()
@@ -349,10 +377,13 @@ def before_executor_gate_node(state: HarnessState) -> dict[str, Any]:
     gated_tasks: list[dict[str, Any]] = [
         {
             "wave": wave.get("wave"),
+            "task_id": task.get("task_id") or task.get("fragment_id"),
             "fragment_id": task.get("fragment_id"),
             "action": task.get("action"),
             "query": task.get("query"),
             "tools": task.get("tools") or [],
+            "mode": task.get("mode") or "parallel",
+            "context": task.get("context") or {},
             "instructions": task.get("instructions") or "",
             "rationale": task.get("rationale") or "",
             "scrape": bool(task.get("scrape")),
@@ -427,6 +458,20 @@ def route_after_gate(state: HarnessState, next_node: str) -> str:
     return "finalize_turn" if state.get("aborted") else next_node
 
 
+def route_after_executor(state: HarnessState) -> str:
+    form = state.get("planner_form")
+    if isinstance(form, dict) and form.get("run_curator") is False:
+        return "finalize_turn"
+    return "curator"
+
+
+def route_after_curator(state: HarnessState) -> str:
+    form = state.get("planner_form")
+    if isinstance(form, dict) and form.get("run_cache_write") is False:
+        return "finalize_turn"
+    return "cache_write"
+
+
 async def cache_write_node(state: HarnessState) -> dict[str, Any]:
     writer = get_stream_writer()
     cacheable_ids = state.get("cacheable_fragment_ids") or []
@@ -472,8 +517,17 @@ async def cache_write_node(state: HarnessState) -> dict[str, Any]:
 def finalize_turn_node(state: HarnessState) -> dict[str, Any]:
     writer = get_stream_writer()
     answer = state.get("answer") or ""
+    if not answer and not state.get("aborted"):
+        summaries = [
+            str(r.get("summary") or "").strip()
+            for r in (state.get("execution_results") or [])
+            if isinstance(r, dict) and str(r.get("summary") or "").strip()
+        ]
+        if summaries:
+            answer = "\n".join(summaries)
     writer({"node": "finalize_turn", "status": "completed", "aborted": bool(state.get("aborted"))})
     return {
+        "answer": answer,
         "history": [{"role": "assistant", "content": answer}],
         "citations": state.get("citations") or [],
         "chart_payload": state.get("chart_payload"),
@@ -529,8 +583,16 @@ def build_harness_graph(
         lambda state: route_after_gate(state, "executor"),
         ["executor", "finalize_turn"],
     )
-    graph.add_edge("executor", "curator")
-    graph.add_edge("curator", "cache_write")
+    graph.add_conditional_edges(
+        "executor",
+        route_after_executor,
+        ["curator", "finalize_turn"],
+    )
+    graph.add_conditional_edges(
+        "curator",
+        route_after_curator,
+        ["cache_write", "finalize_turn"],
+    )
     graph.add_edge("cache_write", "finalize_turn")
     graph.add_edge("finalize_turn", END)
 

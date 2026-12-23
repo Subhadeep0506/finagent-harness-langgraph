@@ -1,4 +1,4 @@
-import { Brain, Check, Layers, Moon, Pencil, Plus, Settings2, Sun, Trash2, X } from "lucide-react";
+import { Activity, Brain, Check, ExternalLink, Layers, Moon, Pencil, Plus, Settings2, Sun, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -98,6 +98,17 @@ export function ProfileMenu({ compact }: { compact?: boolean }) {
           {menuItem("settings", <Settings2 className="size-4" />, "Settings")}
           {menuItem("memory", <Brain className="size-4" />, "Memory", String(memory.length))}
           {menuItem("context", <Layers className="size-4" />, "Context", String(context.length))}
+          <a
+            href="/traces"
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={() => setOpen(false)}
+            className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-sm hover:bg-accent"
+          >
+            <Activity className="size-4" />
+            <span className="flex-1 text-left">Traceability</span>
+            <ExternalLink className="size-3.5 text-muted-foreground" />
+          </a>
         </PopoverContent>
       </Popover>
       <WorkspaceSettingsModal
