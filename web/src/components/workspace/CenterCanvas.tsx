@@ -7,6 +7,8 @@ import { useActiveThread, useStore } from "@/lib/store";
 import { AssistantTurn } from "./AssistantTurn";
 import { Pill } from "./bits";
 import { Composer } from "./Composer";
+import { HitlModal } from "./HitlModal";
+import { SampleQuestionsCarousel } from "./SampleQuestionsCarousel";
 import { useRunner } from "./use-runner";
 
 const SUGGESTIONS = [
@@ -22,6 +24,7 @@ export function CenterCanvas() {
   const setTheme = useStore((s) => s.setTheme);
   const drawer = useStore((s) => s.drawer);
   const setDrawer = useStore((s) => s.setDrawer);
+  const pendingHitl = useStore((s) => s.pendingHitl);
   const backendError = useStore((s) => s.backendError);
   const { send, stop, running } = useRunner();
   const [draft, setDraft] = useState<{ text: string; nonce: number } | null>(null);
@@ -39,8 +42,8 @@ export function CenterCanvas() {
   }, [lastLen, lastText, thread?.id]);
 
   return (
-    <main className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-canvas">
-      <div className="flex h-12 shrink-0 items-center gap-2 px-4">
+    <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-canvas">
+      <div className="absolute inset-x-0 top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border/40 bg-canvas/70 px-4 backdrop-blur-xl">
         <h1 className="min-w-0 truncate text-sm font-semibold">
           {thread?.title ?? "New research"}
         </h1>
@@ -71,7 +74,7 @@ export function CenterCanvas() {
       </div>
 
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto">
-        <div className="mx-auto max-w-[820px] space-y-6 px-6 py-6">
+        <div className="mx-auto max-w-[820px] space-y-6 px-6 pt-18 pb-56">
           {(!thread || thread.messages.length === 0) && (
             <div className="pt-16">
               <h2 className="text-2xl font-semibold tracking-tight">What are we researching?</h2>
@@ -80,7 +83,7 @@ export function CenterCanvas() {
                 number comes with its SQL rows, footnotes, and math.
               </p>
               {backendError && (
-                <p className="mt-3 rounded-md border border-negative/40 bg-negative/10 px-3 py-2 font-mono text-[12px] text-negative">
+                <p className="mt-3 rounded-xl border border-negative/40 bg-negative/10 px-3 py-2 font-mono text-[12px] text-negative">
                   Could not reach backend: {backendError}
                 </p>
               )}
@@ -91,7 +94,7 @@ export function CenterCanvas() {
                     size="plain"
                     key={s}
                     onClick={() => fillDraft(s)}
-                    className="whitespace-normal rounded-md border border-border bg-card p-3 text-left text-[13px] hover:border-ring"
+                    className="whitespace-normal rounded-2xl border border-border bg-card p-3.5 text-left text-[13px] hover:border-ring"
                   >
                     {s}
                   </Button>
@@ -102,7 +105,7 @@ export function CenterCanvas() {
           {thread?.messages.map((m) =>
             m.role === "user" ? (
               <div key={m.id} className="flex items-start justify-end gap-2.5">
-                <div className="max-w-[78%] rounded-xl rounded-tr-sm border border-border/60 bg-secondary px-3.5 py-2 text-[14px]">
+                <div className="max-w-[78%] rounded-2xl rounded-tr-sm border border-border/60 bg-secondary px-4 py-2.5 text-[14px]">
                   {m.text.split(/(@[^\s]+)/g).map((p, i) =>
                     p.startsWith("@") ? (
                       <span key={i} className="font-mono text-brand">
@@ -142,14 +145,21 @@ export function CenterCanvas() {
         </div>
       </div>
 
-      <div className="shrink-0 px-4 pb-4">
-        <div className="mx-auto w-full max-w-[980px]">
-          <Composer
-            onSend={(text, force, tags) => void send(text, force, tags)}
-            onStop={stop}
-            running={!!running}
-            draft={draft}
-          />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 bg-gradient-to-t from-canvas via-canvas/75 to-transparent px-4 pt-6 pb-4">
+        <div className="pointer-events-auto mx-auto w-full max-w-[980px] space-y-2">
+          {pendingHitl ? (
+            <HitlModal />
+          ) : (
+            <>
+              {!running && <SampleQuestionsCarousel onSelect={fillDraft} />}
+              <Composer
+                onSend={(text, force, tags) => void send(text, force, tags)}
+                onStop={stop}
+                running={!!running}
+                draft={draft}
+              />
+            </>
+          )}
         </div>
       </div>
     </main>

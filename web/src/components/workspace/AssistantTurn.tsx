@@ -82,9 +82,18 @@ function TraceAccordion({
   const drawer = useStore((s) => s.drawer);
   const hits = Object.values(m.cache).filter((c) => c === "hit").length;
   const warns = m.trace.filter((t) => t.status === "warn").length;
+  const [showAll, setShowAll] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+  const isCapped = !showAll && m.trace.length > 5;
+
+  useEffect(() => {
+    if (live && listRef.current) {
+      listRef.current.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+    }
+  }, [live, m.trace.length, open]);
 
   return (
-    <div className="rounded-md border border-border bg-card">
+    <div className="rounded-2xl border border-border bg-card">
       <Button
         variant="plain"
         size="plain"
@@ -134,7 +143,23 @@ function TraceAccordion({
             </div>
           )}
           {m.dagNodes.length > 0 && <DagBar m={m} />}
-          <ol className="space-y-0.5">
+          <div className="space-y-1.5">
+            <ol
+              ref={listRef}
+              className={cn(
+                "space-y-0.5",
+                isCapped && "max-h-[172px] overflow-y-auto scroll-smooth",
+              )}
+              style={
+                isCapped
+                  ? {
+                      maskImage: "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
+                      WebkitMaskImage:
+                        "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
+                    }
+                  : undefined
+              }
+            >
             {m.trace.map((t) => {
               const selected = drawer.open && drawer.traceId === t.id && drawer.messageId === m.id;
               return (
@@ -190,7 +215,30 @@ function TraceAccordion({
                 </li>
               );
             })}
-          </ol>
+            </ol>
+            {m.trace.length > 5 && (
+              <div className="flex justify-center pt-0.5">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowAll((v) => !v)}
+                  className="h-6 gap-1 rounded-full px-3 text-[11px] text-muted-foreground hover:text-foreground"
+                >
+                  {showAll ? (
+                    <>
+                      <ChevronRight className="size-3 -rotate-90" />
+                      Show less
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown className="size-3" />
+                      Show all {m.trace.length} steps
+                    </>
+                  )}
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
@@ -286,7 +334,7 @@ function ResponseCard({
   };
 
   return (
-    <article className="rounded-md border border-border bg-card">
+    <article className="rounded-2xl border border-border bg-card">
       {r && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
           <h3 className="text-sm font-semibold">{r.title}</h3>
@@ -485,7 +533,7 @@ function ResponseCard({
                     key={q}
                     type="button"
                     onClick={() => onFollowUp(q)}
-                    className="group inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-brand/35 bg-gradient-to-r from-brand/12 via-card/80 to-hit/12 px-2.5 py-1.5 text-left text-[11.5px] font-normal text-foreground transition hover:border-brand/70 hover:from-brand/20 hover:to-hit/20"
+                    className="group inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-brand/35 bg-gradient-to-r from-brand/12 via-card/80 to-hit/12 px-2.5 py-1.5 text-left text-[11.5px] font-normal text-foreground transition hover:border-brand/70 hover:from-brand/20 hover:to-hit/20"
                   >
                     <Sparkles className="size-3.5 shrink-0 text-brand transition group-hover:scale-110" />
                     <span>{q}</span>

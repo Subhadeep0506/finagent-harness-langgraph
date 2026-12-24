@@ -161,12 +161,12 @@ export function Composer({
   };
 
   return (
-    <div className="relative rounded-lg border border-border bg-card shadow-sm focus-within:border-ring">
+    <div className="relative rounded-2xl border border-border/80 bg-card/75 shadow-lg backdrop-blur-xl focus-within:border-ring">
       {mentionQuery !== null && mentionResults.length > 0 && (
         <div
           role="listbox"
           aria-label="Matching companies"
-          className="absolute bottom-full left-0 z-20 mb-1.5 w-full max-w-md overflow-hidden rounded-md border border-border bg-popover shadow-lg"
+          className="absolute bottom-full left-0 z-20 mb-1.5 w-full max-w-md overflow-hidden rounded-xl border border-border bg-popover shadow-lg"
         >
           <div className="border-b border-border px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
             Companies matching “{mentionQuery}”

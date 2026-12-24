@@ -113,7 +113,7 @@ export function MarkdownContent({ text, renderCitation, className }: MarkdownCon
       blocks.push(
         <pre
           key={`code-${i}`}
-          className="overflow-x-auto rounded-md border border-border bg-code p-3 font-mono text-[12px] leading-relaxed"
+          className="overflow-x-auto rounded-xl border border-border bg-code p-3 font-mono text-[12px] leading-relaxed"
         >
           {codeLines.join("\n")}
         </pre>,
@@ -148,7 +148,7 @@ export function MarkdownContent({ text, renderCitation, className }: MarkdownCon
         i += 1;
       }
       blocks.push(
-        <div key={`tbl-${i}`} className="overflow-x-auto rounded-md border border-border">
+        <div key={`tbl-${i}`} className="overflow-x-auto rounded-xl border border-border">
           <table className="tnum w-full border-collapse text-[12.5px]">
             <thead className="bg-surface">
               <tr>

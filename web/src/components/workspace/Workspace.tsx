@@ -5,7 +5,6 @@ import { useStore } from "@/lib/store";
 
 import { CenterCanvas } from "./CenterCanvas";
 import { EvidenceDrawer } from "./EvidenceDrawer";
-import { HitlModal } from "./HitlModal";
 import { LeftRail } from "./LeftRail";
 
 export function Workspace() {
@@ -28,7 +27,6 @@ export function Workspace() {
           <LeftRail />
           <CenterCanvas />
           <EvidenceDrawer />
-          <HitlModal />
         </div>
       </div>
     </TooltipProvider>

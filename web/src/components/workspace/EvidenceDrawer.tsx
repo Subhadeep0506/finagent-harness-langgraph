@@ -44,7 +44,7 @@ export function EvidenceDrawer() {
 
   return (
     <aside
-      className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-xl bg-rail"
+      className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-2xl bg-rail"
       aria-label="Evidence inspector"
     >
       <div className="flex h-12 items-center justify-between px-3">
@@ -322,7 +322,7 @@ function Code({ children, lang }: { children: string; lang?: "sql" | "python" })
     [children, lang],
   );
   return (
-    <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded border border-border bg-code p-2.5 font-mono text-[11px] leading-relaxed text-foreground/95">
+    <pre className="max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-xl border border-border bg-code p-2.5 font-mono text-[11px] leading-relaxed text-foreground/95">
       {highlighted}
     </pre>
   );
@@ -363,7 +363,7 @@ function SqlView({ ev }: { ev: SqlEvidence }) {
         ((ev.ontologyMatches.metrics?.length ?? 0) > 0 ||
           (ev.ontologyMatches.sectors?.length ?? 0) > 0 ||
           (ev.ontologyMatches.incidents?.length ?? 0) > 0) && (
-          <details className="rounded border border-border bg-surface px-2.5 py-2">
+          <details className="rounded-xl border border-border bg-surface px-2.5 py-2">
             <summary className="cursor-pointer text-xs font-medium">
               Ontology matches
               <span className="ml-1.5 font-mono text-[10px] text-muted-foreground">
@@ -435,7 +435,7 @@ function SqlView({ ev }: { ev: SqlEvidence }) {
           </details>
         )}
       {ev.definitions && (
-        <details className="rounded border border-border bg-surface px-2.5 py-2">
+        <details className="rounded-xl border border-border bg-surface px-2.5 py-2">
           <summary className="cursor-pointer text-xs font-medium">XBRL metric definitions</summary>
           <div className="mt-2 space-y-2">
             {ev.definitions.map((d) => (
@@ -457,7 +457,7 @@ function SqlView({ ev }: { ev: SqlEvidence }) {
           CSV
         </Button>
       </div>
-      <div className="max-h-80 overflow-auto rounded border border-border">
+      <div className="max-h-80 overflow-auto rounded-xl border border-border">
         <table className="tnum w-full font-mono text-[10.5px]">
           <thead className="sticky top-0 bg-secondary">
             <tr>
@@ -516,7 +516,7 @@ function TextView({ ev }: { ev: TextEvidence }) {
       {ev.passages.map((p) => {
         const [a, b] = p.text.split(p.highlight);
         return (
-          <div key={p.adsh} className="rounded border border-border bg-card p-2.5">
+          <div key={p.adsh} className="rounded-xl border border-border bg-card p-2.5">
             <div className="mb-1.5 flex flex-wrap items-center gap-1">
               <span className="font-mono text-xs font-semibold text-brand">{p.ticker}</span>
               <Pill>{p.form}</Pill>
@@ -548,7 +548,7 @@ function WebView({ ev }: { ev: WebEvidence }) {
         {ev.latencyMs > 0 && <Pill>{fmtMs(ev.latencyMs)}</Pill>}
       </div>
       {ev.query && (
-        <div className="rounded border border-border bg-surface px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">
+        <div className="rounded-xl border border-border bg-surface px-2.5 py-1.5 font-mono text-[10.5px] text-muted-foreground">
           query: <span className="text-foreground">{ev.query}</span>
         </div>
       )}
@@ -558,7 +558,7 @@ function WebView({ ev }: { ev: WebEvidence }) {
           return (
             <div
               key={r.url || i}
-              className="space-y-1 rounded-md border border-border bg-card p-2.5"
+              className="space-y-1 rounded-xl border border-border bg-card p-2.5"
             >
               {r.url ? (
                 <a
@@ -588,7 +588,7 @@ function WebView({ ev }: { ev: WebEvidence }) {
             Scraped content ({scraped.length})
           </div>
           {scraped.map((page, i) => (
-            <details key={page.url || i} className="rounded-md border border-border bg-card p-2.5">
+            <details key={page.url || i} className="rounded-xl border border-border bg-card p-2.5">
               <summary className="flex cursor-pointer items-center justify-between gap-2 text-[12px] font-medium text-foreground">
                 <span className="min-w-0 truncate">{page.title || page.url}</span>
                 {page.url && (
@@ -637,7 +637,7 @@ function PythonView({ ev }: { ev: PythonEvidence }) {
         </div>
       )}
       <Code lang="python">{ev.code}</Code>
-      <div className="rounded border border-border">
+      <div className="rounded-xl border border-border">
         <div className="border-b border-border bg-secondary px-2 py-1 text-[11px] font-medium">
           Intermediate variables
         </div>
@@ -652,7 +652,7 @@ function PythonView({ ev }: { ev: PythonEvidence }) {
           </tbody>
         </table>
       </div>
-      <div className="rounded border border-hit/40 bg-hit/10 p-2 font-mono text-[11px]">
+      <div className="rounded-xl border border-hit/40 bg-hit/10 p-2 font-mono text-[11px]">
         <span className="text-hit">result</span> {ev.result}
       </div>
     </>
@@ -698,7 +698,7 @@ function TraceStepDetails({ trace }: { trace: import("@/lib/sim/types").TraceEve
   );
 
   return (
-    <div className="mx-3 mb-2 space-y-2 rounded-lg border border-border bg-surface p-3">
+    <div className="mx-3 mb-2 space-y-2 rounded-xl border border-border bg-surface p-3">
       <div className="flex items-center gap-2">
         <StatusIcon status={trace.status} />
         <KindIcon kind={trace.kind} className="text-muted-foreground" />
@@ -708,7 +708,7 @@ function TraceStepDetails({ trace }: { trace: import("@/lib/sim/types").TraceEve
 
       {trace.detail && <Markdownish text={trace.detail} />}
 
-      <div className="overflow-hidden rounded-md border border-border bg-card">
+      <div className="overflow-hidden rounded-xl border border-border bg-card">
         <table className="tnum w-full text-[11.5px]">
           <tbody className="divide-y divide-border/60">
             <tr>
@@ -758,7 +758,7 @@ function TraceStepDetails({ trace }: { trace: import("@/lib/sim/types").TraceEve
           <summary className="cursor-pointer font-mono text-[10.5px] text-muted-foreground hover:text-foreground">
             Raw event payload
           </summary>
-          <pre className="mt-1.5 max-h-40 overflow-auto rounded border border-border bg-code p-2 font-mono text-[10px] leading-relaxed text-muted-foreground">
+          <pre className="mt-1.5 max-h-40 overflow-auto rounded-xl border border-border bg-code p-2 font-mono text-[10px] leading-relaxed text-muted-foreground">
             {JSON.stringify(trace.meta, null, 2)}
           </pre>
         </details>

@@ -151,10 +151,10 @@ function WorkspaceSettingsModal({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[560px] max-h-[85vh] max-w-3xl flex-row gap-0 overflow-hidden p-0 sm:rounded-xl">
+      <DialogContent className="flex h-[560px] max-h-[85vh] max-w-3xl flex-row gap-0 overflow-hidden p-0 sm:rounded-2xl">
         <nav
           aria-label="Workspace settings sections"
-          className="m-2 mr-0 flex w-56 shrink-0 flex-col rounded-lg bg-rail p-4"
+          className="m-2 mr-0 flex w-56 shrink-0 flex-col rounded-xl bg-rail p-4"
         >
           <div className="mb-5 px-2">
             <div className="mb-2.5 grid size-9 place-items-center rounded-full bg-secondary font-mono text-xs font-semibold">
@@ -353,11 +353,11 @@ function MemoryTab() {
       </form>
 
       {items.length === 0 ? (
-        <p className="rounded-lg border border-border bg-surface px-3.5 py-4 text-center text-xs text-muted-foreground">
+        <p className="rounded-xl border border-border bg-surface px-3.5 py-4 text-center text-xs text-muted-foreground">
           No saved memory rules yet.
         </p>
       ) : (
-        <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+        <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
           {items.map((it) => (
             <li key={it.id} className="flex items-center gap-2 px-3 py-2.5">
               {editing?.id === it.id ? (

@@ -631,7 +631,7 @@ export function LiveChart({ payload }: { payload: Record<string, unknown> }) {
 
   const renderTable = () =>
     hasTable && table?.columns && table.rows ? (
-      <div className="overflow-x-auto rounded-md border border-border">
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="tnum w-full border-collapse font-mono text-[11.5px]">
           <thead className="bg-surface">
             <tr>

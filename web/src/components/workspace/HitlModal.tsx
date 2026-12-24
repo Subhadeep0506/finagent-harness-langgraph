@@ -14,18 +14,44 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { BackendInterrupt, GatedTask } from "@/lib/api/types";
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
+
+function useHitlHotkeys(onEnter?: () => void, onEscape?: () => void) {
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      const inField = tag === "INPUT" || tag === "TEXTAREA";
+      if (e.key === "Escape" && onEscape) {
+        e.preventDefault();
+        onEscape();
+      } else if (e.key === "Enter" && !e.shiftKey && !inField && onEnter) {
+        e.preventDefault();
+        onEnter();
+      }
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [onEnter, onEscape]);
+}
+
+function InlineHitlCard({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div
+      role="region"
+      aria-label="Agent approval prompt"
+      className={cn(
+        "overflow-hidden rounded-2xl border border-amber-500/40 bg-card/90 shadow-2xl backdrop-blur-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  );
+}
 
 export function HitlModal() {
   const pending = useStore((s) => s.pendingHitl);
@@ -48,51 +74,47 @@ export function HitlModal() {
     pending.resolve(a);
   };
   return (
-    <Dialog open onOpenChange={() => {}}>
-      <DialogContent
-        className="max-w-md [&>button]:hidden"
-        onEscapeKeyDown={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <div className="mb-1 flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-warn">
-            <UserRound className="size-3.5" />
-            Agent needs your input
-          </div>
-          <DialogTitle>{req.title}</DialogTitle>
-          <DialogDescription>{req.question}</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-2">
-          {req.options.map((o) => (
-            <Button
-              key={o}
-              variant="outline"
-              className="justify-start font-mono text-xs"
-              onClick={() => answer(o)}
-            >
-              {o}
-            </Button>
-          ))}
+    <InlineHitlCard className="p-4 space-y-3">
+      <div className="space-y-1">
+        <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-warn">
+          <UserRound className="size-3.5" />
+          Agent needs your input
         </div>
-        <form
-          className="flex gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (text.trim()) answer(text.trim());
-          }}
-        >
-          <Input
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            placeholder="Or type your answer…"
-            aria-label="Your answer"
-          />
-          <Button type="submit" disabled={!text.trim()}>
-            Reply
+        <h3 className="text-[15px] font-semibold leading-snug">{req.title}</h3>
+        <p className="text-[12.5px] text-muted-foreground">{req.question}</p>
+      </div>
+      <div className="grid gap-1.5">
+        {req.options.map((o) => (
+          <Button
+            key={o}
+            variant="outline"
+            size="sm"
+            className="justify-start rounded-xl font-mono text-xs"
+            onClick={() => answer(o)}
+          >
+            {o}
           </Button>
-        </form>
-      </DialogContent>
-    </Dialog>
+        ))}
+      </div>
+      <form
+        className="flex gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (text.trim()) answer(text.trim());
+        }}
+      >
+        <Input
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Or type your answer…"
+          aria-label="Your answer"
+          className="h-8 rounded-xl text-xs"
+        />
+        <Button type="submit" size="sm" disabled={!text.trim()} className="rounded-xl">
+          Reply
+        </Button>
+      </form>
+    </InlineHitlCard>
   );
 }
 
@@ -176,23 +198,26 @@ function ClarificationForm({
     onResolve({ answers });
   };
 
+  useHitlHotkeys(
+    canAdvance ? () => (isLast ? submit() : setStep((s) => s + 1)) : undefined,
+    () => onResolve({ answers: {} }),
+  );
+
   return (
-    <Dialog open onOpenChange={() => {}}>
-      <DialogContent
-        className="max-w-xl gap-0 overflow-hidden p-0 [&>button]:hidden"
-        onEscapeKeyDown={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
-      >
-        <div className="border-b border-border bg-surface/70 px-5 py-3.5">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-warn">
-              <UserRound className="size-3.5" />
-              {current.header || "Clarification"}
-            </div>
-            <span className="font-mono text-[11px] text-muted-foreground">
+    <InlineHitlCard>
+      <div className="border-b border-border/70 bg-surface/60 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-warn">
+            <UserRound className="size-3.5" />
+            {current.header || "Clarification"}
+          </div>
+          <div className="flex items-center gap-2 font-mono text-[10.5px] text-muted-foreground">
+            <span>
               Question {step + 1} of {questions.length}
             </span>
+            <span className="hidden opacity-70 sm:inline">· Enter ↵ / Esc</span>
           </div>
+        </div>
           {questions.length > 1 && (
             <div className="mt-2.5 flex gap-1">
               {questions.map((q, i) => (
@@ -208,15 +233,15 @@ function ClarificationForm({
           )}
         </div>
 
-        <div className="space-y-4 px-5 py-4">
-          <DialogHeader className="space-y-1 text-left">
-            <DialogTitle className="text-[16px] leading-snug">
+        <div className="max-h-[40vh] space-y-3 overflow-y-auto px-4 py-3">
+          <div className="space-y-0.5 text-left">
+            <h3 className="text-[15px] font-semibold leading-snug">
               {current.question || current.query}
-            </DialogTitle>
+            </h3>
             {current.reason && (
-              <DialogDescription className="text-[12.5px]">{current.reason}</DialogDescription>
+              <p className="text-[12px] text-muted-foreground">{current.reason}</p>
             )}
-          </DialogHeader>
+          </div>
 
           {(current.options ?? []).length > 0 && (
             <div className="space-y-2" role={isMulti ? "group" : "radiogroup"}>
@@ -228,7 +253,7 @@ function ClarificationForm({
                     type="button"
                     onClick={() => toggleOption(opt.label)}
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors",
+                      "flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors",
                       active
                         ? "border-brand bg-brand/10"
                         : "border-border bg-card hover:border-ring/60 hover:bg-surface",
@@ -312,8 +337,7 @@ function ClarificationForm({
             </Button>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+    </InlineHitlCard>
   );
 }
 
@@ -338,33 +362,38 @@ function PlanReviewForm({
     setFeedback("");
   }, [interrupt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useHitlHotkeys(
+    () => onResolve({ approved: true, modes, feedback: feedback.trim() }),
+    () => onResolve({ approved: false, feedback: feedback.trim() }),
+  );
+
   return (
-    <Dialog open onOpenChange={() => {}}>
-      <DialogContent
-        className="max-w-xl gap-0 overflow-hidden p-0 [&>button]:hidden"
-        onEscapeKeyDown={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
-      >
-        <div className="border-b border-border bg-surface/70 px-5 py-3.5">
+    <InlineHitlCard>
+      <div className="border-b border-border/70 bg-surface/60 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-warn">
             <ShieldAlert className="size-3.5" />
             Plan review · {items.length} step{items.length === 1 ? "" : "s"}
           </div>
-          <DialogHeader className="mt-1 space-y-1 text-left">
-            <DialogTitle className="text-[16px]">Review retrieval plan</DialogTitle>
-            <DialogDescription className="text-[12.5px]">
-              {interrupt.plan_summary ||
-                "Choose whether each sub-question should use cache, fetch fresh data, or be skipped."}
-            </DialogDescription>
-          </DialogHeader>
+          <span className="hidden font-mono text-[10.5px] text-muted-foreground opacity-70 sm:inline">
+            Enter ↵ to approve · Esc to cancel
+          </span>
         </div>
+        <div className="mt-1 space-y-0.5 text-left">
+          <h3 className="text-[15px] font-semibold">Review retrieval plan</h3>
+          <p className="text-[12px] text-muted-foreground">
+            {interrupt.plan_summary ||
+              "Choose whether each sub-question should use cache, fetch fresh data, or be skipped."}
+          </p>
+        </div>
+      </div>
 
         <div className="max-h-[55vh] space-y-2.5 overflow-y-auto px-5 py-4">
           {items.map((fp, i) => {
             const fid = fp.fragment_id ?? `f${i + 1}`;
             const mode = modes[fid] ?? (fp.use_cache ? "cache" : "fresh");
             return (
-              <div key={fid} className="space-y-2 rounded-lg border border-border bg-card p-3">
+              <div key={fid} className="space-y-2 rounded-xl border border-border bg-card p-3">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -445,8 +474,7 @@ function PlanReviewForm({
             Approve plan
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </InlineHitlCard>
   );
 }
 
@@ -494,28 +522,33 @@ function ExecutionApprovalForm({
     });
   };
 
+  useHitlHotkeys(
+    selectedIds.length > 0 ? submitApprove : undefined,
+    () => onResolve({ approved: false, feedback: feedback.trim() }),
+  );
+
   return (
-    <Dialog open onOpenChange={() => {}}>
-      <DialogContent
-        className="max-w-xl gap-0 overflow-hidden p-0 [&>button]:hidden"
-        onEscapeKeyDown={(e) => e.preventDefault()}
-        onInteractOutside={(e) => e.preventDefault()}
-      >
-        <div className="border-b border-border bg-surface/70 px-5 py-3.5">
+    <InlineHitlCard>
+      <div className="border-b border-border/70 bg-surface/60 px-4 py-2.5">
+        <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-wider text-warn">
             <ShieldAlert className="size-3.5" />
             Tool execution checklist · {selectedIds.length}/{tasks.length} selected
           </div>
-          <DialogHeader className="mt-1 space-y-1 text-left">
-            <DialogTitle className="text-[16px]">Approve tools to run</DialogTitle>
-            <DialogDescription className="text-[12.5px]">
-              {interrupt.strategy_summary ||
-                "Review, edit, or uncheck individual tasks before the agent executes them."}
-            </DialogDescription>
-          </DialogHeader>
+          <span className="hidden font-mono text-[10.5px] text-muted-foreground opacity-70 sm:inline">
+            Enter ↵ to run · Esc to cancel
+          </span>
         </div>
+        <div className="mt-1 space-y-0.5 text-left">
+          <h3 className="text-[15px] font-semibold">Approve tools to run</h3>
+          <p className="text-[12px] text-muted-foreground">
+            {interrupt.strategy_summary ||
+              "Review, edit, or uncheck individual tasks before the agent executes them."}
+          </p>
+        </div>
+      </div>
 
-        <div className="max-h-[55vh] space-y-2.5 overflow-y-auto px-5 py-4">
+      <div className="max-h-[38vh] space-y-2.5 overflow-y-auto px-4 py-3">
           {tasks.map((t, i) => {
             const fid = t.fragment_id ?? `t${i}`;
             const isChecked = checked[fid] ?? true;
@@ -523,7 +556,7 @@ function ExecutionApprovalForm({
               <div
                 key={fid}
                 className={cn(
-                  "space-y-2 rounded-lg border p-3 transition-colors",
+                  "space-y-2 rounded-xl border p-3 transition-colors",
                   isChecked ? "border-border bg-card" : "border-border/60 bg-surface/40 opacity-65",
                 )}
               >
@@ -597,11 +630,11 @@ function ExecutionApprovalForm({
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-surface/50 px-5 py-3">
+        <div className="flex items-center justify-end gap-2 border-t border-border/70 bg-surface/50 px-4 py-2.5">
           <Button
             variant="outline"
             size="sm"
-            className="gap-1.5"
+            className="gap-1.5 rounded-xl"
             onClick={() => onResolve({ approved: false, feedback: feedback.trim() })}
           >
             <X className="size-3.5" />
@@ -610,14 +643,13 @@ function ExecutionApprovalForm({
           <Button
             size="sm"
             disabled={selectedIds.length === 0}
-            className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90"
+            className="gap-1.5 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
             onClick={submitApprove}
           >
             <Check className="size-3.5" />
             Run selected ({selectedIds.length})
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </InlineHitlCard>
   );
 }

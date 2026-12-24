@@ -26,7 +26,7 @@ export function ConfirmDeleteDialog({
 }: ConfirmDeleteDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className="max-w-md rounded-xl border-border bg-card">
+      <AlertDialogContent className="max-w-md rounded-2xl border-border bg-card">
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {subject}?</AlertDialogTitle>
           <AlertDialogDescription className="leading-relaxed">
