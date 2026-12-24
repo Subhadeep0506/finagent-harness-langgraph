@@ -5,7 +5,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: myuser
-      POSTGRES_PASSWORD: Pillsgap0506
+      POSTGRES_PASSWORD: password-change-this
       POSTGRES_DB: mydb
     ports:
       - "5432:5432"
