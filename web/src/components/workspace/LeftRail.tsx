@@ -36,7 +36,7 @@ export function LeftRail() {
 
   if (collapsed) {
     return (
-      <aside className="flex w-14 shrink-0 flex-col items-center gap-2 rounded-2xl bg-rail py-3">
+      <aside className="flex w-14 shrink-0 flex-col items-center gap-2 rounded-xl bg-rail py-3">
         <Logo small />
         <Tooltip>
           <TooltipTrigger asChild>
@@ -61,7 +61,7 @@ export function LeftRail() {
   }
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-2xl bg-rail">
+    <aside className="flex w-60 shrink-0 flex-col overflow-hidden rounded-xl bg-rail">
       <div className="flex h-12 shrink-0 items-center justify-between gap-2 px-3">
         <Logo />
         <Button
@@ -123,7 +123,7 @@ export function LeftRail() {
                             {t.tickers.slice(0, 4).map((tk) => (
                               <span
                                 key={tk}
-                                className="rounded-md bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
+                                className="rounded-xl bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground"
                               >
                                 {tk}
                               </span>

@@ -141,6 +141,78 @@ class TestExecutorContextScoping(unittest.TestCase):
         self.assertNotIn("cache_hits", worker_arg["fragment"])
         self.assertEqual([u["fragment_id"] for u in worker_arg["upstream_results"]], ["f1"])
 
+    def test_dispatch_wave_resolves_task_id_dependencies(self) -> None:
+        state = {
+            "execution_waves": [
+                {
+                    "wave": 2,
+                    "tasks": [
+                        {
+                            "task_id": "f4_math",
+                            "fragment_id": "f4",
+                            "action": "python_math",
+                            "depends_on": ["f2_sql"],
+                            "context": {
+                                "include_history": False,
+                                "max_history_turns": 0,
+                                "include_active_context": False,
+                                "include_cache_hits": False,
+                                "upstream_ids": ["f2_sql"],
+                            },
+                        }
+                    ],
+                }
+            ],
+            "current_wave_index": 0,
+            "fragments": [{"fragment_id": "f4", "query": "compute margins"}],
+            "raw_results": [
+                {"task_id": "f2_sql", "fragment_id": "f2", "action": "sql_query", "output": {"rows": [{"v": 1}]}, "_wave": 1, "_index": 0},
+                {"task_id": "f3_web", "fragment_id": "f3", "action": "web_search", "output": {"results": []}, "_wave": 1, "_index": 1},
+            ],
+            "history": [],
+            "active_context": {},
+            "query": "compute margins",
+        }
+        sends = dispatch_wave(state)
+        self.assertEqual(len(sends), 1)
+        upstream = sends[0].arg["upstream_results"]
+        self.assertEqual([u["task_id"] for u in upstream], ["f2_sql"])
+
+    def test_dispatch_wave_preserves_multiple_tasks_for_same_fragment_id(self) -> None:
+        state = {
+            "execution_waves": [
+                {
+                    "wave": 2,
+                    "tasks": [
+                        {
+                            "task_id": "f1_math",
+                            "fragment_id": "f1_math",
+                            "action": "python_math",
+                            "depends_on": ["f1"],
+                            "context": {
+                                "include_history": False,
+                                "max_history_turns": 0,
+                                "include_active_context": False,
+                                "include_cache_hits": False,
+                                "upstream_ids": [],
+                            },
+                        }
+                    ],
+                }
+            ],
+            "current_wave_index": 0,
+            "fragments": [{"fragment_id": "f1_math", "query": "compare"}],
+            "raw_results": [
+                {"task_id": "f1_msft", "fragment_id": "f1", "action": "sql_query", "output": {"rows": [{"c": "MSFT"}]}, "_wave": 1, "_index": 0},
+                {"task_id": "f1_googl", "fragment_id": "f1", "action": "sql_query", "output": {"rows": [{"c": "GOOGL"}]}, "_wave": 1, "_index": 1},
+            ],
+            "history": [],
+            "active_context": {},
+            "query": "compare",
+        }
+        sends = dispatch_wave(state)
+        self.assertEqual([u["task_id"] for u in sends[0].arg["upstream_results"]], ["f1_msft", "f1_googl"])
+
 
 class TestHarnessGatesAndRouting(unittest.TestCase):
     def test_after_planner_gate_syncs_modes_into_form(self) -> None:

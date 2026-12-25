@@ -47,6 +47,7 @@ export function useRunner() {
       const mid = `a-${uid()}`;
       s.addMessage(tid, { id: `u-${uid()}`, role: "user", text: displayText, forceRefresh });
       s.addMessage(tid, emptyAssistant(mid));
+      s.setDrawer({ messageId: mid, evidenceId: null, traceId: null, tab: "sql" });
 
       const ctrl = new AbortController();
       ctrlRef.current = ctrl;

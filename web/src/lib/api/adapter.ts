@@ -1,5 +1,6 @@
 import type {
   Evidence,
+  LiveCitation,
   Phase,
   PythonEvidence,
   SqlEvidence,
@@ -151,6 +152,17 @@ export function formatSqlWithParams(
 
 export function executionResultsToEvidence(results: Array<Record<string, unknown>>): Evidence[] {
   const out: Evidence[] = [];
+  const usedIds = new Set<string>();
+  const uniqueId = (prefix: string, rawId: string, idx: number) => {
+    const base = `${prefix}-${rawId}`;
+    if (!usedIds.has(base)) {
+      usedIds.add(base);
+      return base;
+    }
+    const fallback = `${base}-${idx}`;
+    usedIds.add(fallback);
+    return fallback;
+  };
 
   results.forEach((res, idx) => {
     const id = String(res.fragment_id ?? `ev-${idx}`);
@@ -191,7 +203,7 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
           ? (obj.ontology_matches as SqlEvidence["ontologyMatches"])
           : undefined;
       const ev: SqlEvidence = {
-        id: `sql-${id}`,
+        id: uniqueId("sql", id, idx),
         kind: "sql",
         title: summary || `SQL · ${id}`,
         query: formatSqlWithParams(rawSql, params, limitVal),
@@ -213,7 +225,7 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
             ? res.latency_ms
             : 0;
       const ev: PythonEvidence = {
-        id: `py-${id}`,
+        id: uniqueId("py", id, idx),
         kind: "python",
         title: summary || `Python · ${id}`,
         code: String(obj.code ?? query),
@@ -241,7 +253,7 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
         }
       };
       const ev: WebEvidence = {
-        id: `web-${id}`,
+        id: uniqueId("web", id, idx),
         kind: "web",
         title: summary || `Web search · ${id}`,
         query: String(obj.query ?? query),
@@ -272,7 +284,7 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
     }
 
     const ev: TextEvidence = {
-      id: `txt-${id}`,
+      id: uniqueId("txt", id, idx),
       kind: "text",
       title: summary || `${action || "Evidence"} · ${id}`,
       source: "TXT",
@@ -296,14 +308,76 @@ export function executionResultsToEvidence(results: Array<Record<string, unknown
   return out;
 }
 
-export function normalizeCitationLabels(citations: Array<Record<string, unknown>>): Array<{
-  label: string;
-  url?: string;
-}> {
+export function normalizeCitationLabels(
+  citations: Array<Record<string, unknown>>,
+): LiveCitation[] {
   return citations.map((c, idx) => ({
+    id: typeof c.id === "number" ? c.id : idx + 1,
+    fragmentId: typeof c.fragment_id === "string" && c.fragment_id ? c.fragment_id : undefined,
+    source: typeof c.source === "string" && c.source ? c.source : undefined,
+    adsh: typeof c.adsh === "string" && c.adsh ? c.adsh : undefined,
+    tag: typeof c.tag === "string" && c.tag ? c.tag : undefined,
+    snippet: typeof c.snippet === "string" && c.snippet ? c.snippet : undefined,
     label: String(c.label ?? c.title ?? c.source ?? c.adsh ?? `Source ${idx + 1}`),
     url: typeof c.url === "string" ? c.url : undefined,
   }));
+}
+
+export function evidenceKindToTab(kind: Evidence["kind"]): "sql" | "text" | "python" {
+  return kind === "sql" ? "sql" : kind === "python" ? "python" : "text";
+}
+
+function inferKindFromSource(source?: string): Evidence["kind"] | null {
+  if (!source) return null;
+  const s = source.toLowerCase();
+  if (s.includes("python") || s.includes("daytona") || s.includes("sandbox") || s.includes("code") || s.includes("math")) {
+    return "python";
+  }
+  if (s.includes("web") || s.includes("ateve") || s.includes("crawl") || s.startsWith("http")) {
+    return "web";
+  }
+  if (s.includes("sec") || s.includes("edgar") || s.includes("sql")) {
+    return "sql";
+  }
+  if (s.includes("cache") || s.includes("memory") || s.includes("8-k") || s.includes("10-k")) {
+    return "text";
+  }
+  return null;
+}
+
+function matchesFragmentId(evId: string, fragmentId: string): boolean {
+  const escaped = fragmentId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`-(?:${escaped})(?:-\\d+)?$`).test(evId);
+}
+
+export function resolveEvidenceForCitation(
+  cite: LiveCitation | undefined,
+  n: number,
+  evidence: Evidence[],
+): { evidenceId: string | null; tab: "sql" | "text" | "python" } {
+  if (evidence.length === 0) return { evidenceId: null, tab: "sql" };
+
+  const expectedKind = inferKindFromSource(cite?.source) ?? (cite?.url ? "web" : null);
+  const fragId = cite?.fragmentId;
+
+  if (fragId && expectedKind) {
+    const exact = evidence.find((e) => e.kind === expectedKind && matchesFragmentId(e.id, fragId));
+    if (exact) return { evidenceId: exact.id, tab: evidenceKindToTab(exact.kind) };
+  }
+  if (fragId) {
+    const byFrag = evidence.find((e) => matchesFragmentId(e.id, fragId));
+    if (byFrag) return { evidenceId: byFrag.id, tab: evidenceKindToTab(byFrag.kind) };
+  }
+  if (expectedKind) {
+    const byKind = evidence.find((e) => e.kind === expectedKind);
+    if (byKind) return { evidenceId: byKind.id, tab: evidenceKindToTab(byKind.kind) };
+  }
+  if (n >= 1 && n <= evidence.length) {
+    const byIdx = evidence[n - 1];
+    if (byIdx) return { evidenceId: byIdx.id, tab: evidenceKindToTab(byIdx.kind) };
+  }
+  const fallback = evidence[0];
+  return { evidenceId: fallback.id, tab: evidenceKindToTab(fallback.kind) };
 }
 
 export function backendMessageToUi(msg: BackendMessage) {

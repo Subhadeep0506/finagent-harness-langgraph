@@ -14,6 +14,7 @@ class ExecutionStatus(str, Enum):
 
 
 class TaskExecutionResult(BaseModel):
+    task_id: str = ""
     fragment_id: str
     action: str
     status: ExecutionStatus

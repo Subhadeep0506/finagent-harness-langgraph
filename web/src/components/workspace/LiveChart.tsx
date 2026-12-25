@@ -206,9 +206,9 @@ export function LiveChart({ payload }: { payload: Record<string, unknown> }) {
     typeof payload.right_unit === "string" && payload.right_unit
       ? payload.right_unit
       : (() => {
-          const sList = Array.isArray(payload.series) ? (payload.series as ChartSeriesItem[]) : [];
-          return sList.find((s) => s.axis === "right" && s.unit)?.unit ?? "";
-        })();
+        const sList = Array.isArray(payload.series) ? (payload.series as ChartSeriesItem[]) : [];
+        return sList.find((s) => s.axis === "right" && s.unit)?.unit ?? "";
+      })();
 
   const series = useMemo(
     () =>
@@ -562,7 +562,7 @@ export function LiveChart({ payload }: { payload: Record<string, unknown> }) {
   const renderControls = (showExpand: boolean) => (
     <div className="flex items-center gap-1.5">
       {hasTable && (
-        <div className="flex gap-0.5 rounded-md bg-surface p-0.5">
+        <div className="flex gap-0.5 rounded-xl bg-surface p-0.5">
           {(["chart", "table"] as const).map((tab) => (
             <Button
               variant="plain"
@@ -582,7 +582,7 @@ export function LiveChart({ payload }: { payload: Record<string, unknown> }) {
         </div>
       )}
       {viewTab === "chart" && compatibleModes.length > 1 && (
-        <div className="flex gap-0.5 rounded-md bg-surface p-0.5">
+        <div className="flex gap-0.5 rounded-xl bg-surface p-0.5">
           {compatibleModes.map((k) => (
             <Button
               variant="plain"

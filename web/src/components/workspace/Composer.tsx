@@ -69,10 +69,10 @@ export function Composer({
         if (res.periods.length > 0) setPeriods(res.periods);
         if (res.forms.length > 0) setForms(res.forms);
       })
-      .catch(() => {});
+      .catch(() => { });
     void searchCompanies("", 20)
       .then(setCompanies)
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -161,7 +161,7 @@ export function Composer({
   };
 
   return (
-    <div className="relative rounded-2xl border border-border/80 bg-card/75 shadow-lg backdrop-blur-xl focus-within:border-ring">
+    <div className="relative rounded-xl border border-border/80 bg-card/75 shadow-lg backdrop-blur-xl focus-within:border-ring">
       {mentionQuery !== null && mentionResults.length > 0 && (
         <div
           role="listbox"
@@ -306,7 +306,7 @@ function CompanyPicker({
     const timer = window.setTimeout(() => {
       void searchCompanies(query, 15)
         .then(setResults)
-        .catch(() => {});
+        .catch(() => { });
     }, 150);
     return () => window.clearTimeout(timer);
   }, [query, open]);

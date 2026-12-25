@@ -171,9 +171,9 @@ def _enforce_capability_invariants(
 
     if requires_computation and not any(t["action"] == ActionType.PYTHON_MATH.value for t in updated):
         upstream_ids = [
-            str(t["fragment_id"])
+            str(t.get("task_id") or t["fragment_id"])
             for t in updated
-            if t.get("fragment_id")
+            if (t.get("task_id") or t.get("fragment_id"))
             and t.get("action") in (
                 ActionType.SQL_QUERY.value,
                 ActionType.RAG_SEARCH.value,

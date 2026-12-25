@@ -151,7 +151,7 @@ function WorkspaceSettingsModal({
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="flex h-[560px] max-h-[85vh] max-w-3xl flex-row gap-0 overflow-hidden p-0 sm:rounded-2xl">
+      <DialogContent className="flex h-[560px] max-h-[85vh] max-w-3xl flex-row gap-0 overflow-hidden p-0 sm:rounded-xl">
         <nav
           aria-label="Workspace settings sections"
           className="m-2 mr-0 flex w-56 shrink-0 flex-col rounded-xl bg-rail p-4"
@@ -174,7 +174,7 @@ function WorkspaceSettingsModal({
                   aria-selected={active}
                   onClick={() => onTabChange(n.id)}
                   className={cn(
-                    "flex w-full cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm transition-colors",
+                    "flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-sm transition-colors",
                     active
                       ? "bg-accent font-medium text-foreground"
                       : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",

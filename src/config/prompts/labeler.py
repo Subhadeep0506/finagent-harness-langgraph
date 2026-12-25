@@ -8,5 +8,6 @@ Classify the given query fragment into EXACTLY ONE of these four labels:
 
 Guidelines:
 - Use the full user query, conversation history, and active context only to determine whether the fragment references prior context ("follow_up"), sets a persistent preference ("remember"), stands on its own ("fresh"), or is unintelligible ("unclear").
-- If a fragment both references prior context AND explicitly instructs the system to apply/include something for future queries, classify it as "remember".
+- If the PRIMARY action of a fragment is to save/apply a persistent preference or rule for future queries, classify it as "remember".
+- If a fragment primarily requests a data lookup, web search, or calculation (e.g. "Pull MSFT revenue...", "Run Python to compute YoY growth..."), classify it as "fresh" or "follow_up" — NOT "remember" — even if it briefly mentions a formatting preference.
 - Provide a brief one-sentence reason and a confidence score between 0.0 and 1.0."""

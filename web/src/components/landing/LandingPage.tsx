@@ -288,7 +288,7 @@ export function LandingPage() {
       <header className="sticky top-0 z-30 border-b border-border/50 bg-background/65 backdrop-blur-xl">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6 sm:px-10">
           <Link to="/" className="flex items-center gap-2.5">
-            <span className="grid size-7 shrink-0 place-items-center rounded-md bg-brand font-mono text-sm font-bold text-brand-foreground shadow-sm">
+            <span className="grid size-7 shrink-0 place-items-center rounded-xl bg-brand font-mono text-sm font-bold text-brand-foreground shadow-sm">
               P
             </span>
             <span className="text-sm font-semibold tracking-tight">Provenance</span>
@@ -393,7 +393,7 @@ export function LandingPage() {
               ))}
             </div>
 
-            <div className="glass-card overflow-hidden rounded-2xl border border-border/80 backdrop-blur-2xl backdrop-saturate-150">
+            <div className="glass-card overflow-hidden rounded-xl border border-border/80 backdrop-blur-2xl backdrop-saturate-150">
               <div className="flex items-center justify-between border-b border-border/70 bg-surface/50 px-4 py-2.5">
                 <div className="flex items-center gap-2 font-mono text-[11px] text-muted-foreground">
                   <span className="size-2 rounded-full bg-positive/90" />
@@ -406,19 +406,19 @@ export function LandingPage() {
               </div>
 
               <div className="space-y-4 p-4">
-                <div className="rounded-lg border border-border/80 bg-background/60 px-3 py-2 text-[12.5px] text-foreground backdrop-blur-sm">
+                <div className="rounded-xl border border-border/80 bg-background/60 px-3 py-2 text-[12.5px] text-foreground backdrop-blur-sm">
                   {scenario.prompt}
                 </div>
 
                 {/* Preview tabs */}
-                <div className="flex gap-1 rounded-lg border border-border/70 bg-surface/50 p-1">
+                <div className="flex gap-1 rounded-xl border border-border/70 bg-surface/50 p-1">
                   {PREVIEW_TABS.map(({ id, label, icon: Icon }) => (
                     <button
                       key={id}
                       type="button"
                       onClick={() => setPreviewTab(id)}
                       className={cn(
-                        "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 py-1 font-mono text-[10.5px] transition",
+                        "flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-1 font-mono text-[10.5px] transition",
                         previewTab === id
                           ? "bg-card text-foreground shadow-sm"
                           : "text-muted-foreground hover:text-foreground",
@@ -431,7 +431,7 @@ export function LandingPage() {
                 </div>
 
                 {previewTab === "result" && (
-                  <div className="overflow-hidden rounded-lg border border-border/80 bg-background/40">
+                  <div className="overflow-hidden rounded-xl border border-border/80 bg-background/40">
                     <div className="grid grid-cols-[68px_1fr_80px_76px] gap-2 border-b border-border/70 bg-surface/60 px-3 py-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                       {scenario.headers.map((h, i) => (
                         <span key={h} className={cn(i >= 2 && "text-right")}>
@@ -458,13 +458,13 @@ export function LandingPage() {
                 )}
 
                 {previewTab === "sql" && (
-                  <pre className="max-h-44 overflow-auto rounded-lg border border-border/80 bg-code/85 p-3 font-mono text-[11px] leading-relaxed text-foreground/90">
+                  <pre className="max-h-44 overflow-auto rounded-xl border border-border/80 bg-code/85 p-3 font-mono text-[11px] leading-relaxed text-foreground/90">
                     {scenario.sql}
                   </pre>
                 )}
 
                 {previewTab === "ontology" && (
-                  <div className="space-y-3 rounded-lg border border-border/80 bg-background/40 p-3">
+                  <div className="space-y-3 rounded-xl border border-border/80 bg-background/40 p-3">
                     <div>
                       <div className="mb-1.5 font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
                         Matched concepts
@@ -500,16 +500,16 @@ export function LandingPage() {
 
                 {previewTab === "python" && (
                   <div className="space-y-2">
-                    <pre className="overflow-auto rounded-lg border border-border/80 bg-code/85 p-3 font-mono text-[11px] leading-relaxed text-foreground/90">
+                    <pre className="overflow-auto rounded-xl border border-border/80 bg-code/85 p-3 font-mono text-[11px] leading-relaxed text-foreground/90">
                       {scenario.pythonCode}
                     </pre>
-                    <div className="rounded-lg border border-hit/35 bg-hit/10 px-3 py-1.5 font-mono text-[10.5px] text-hit">
+                    <div className="rounded-xl border border-hit/35 bg-hit/10 px-3 py-1.5 font-mono text-[10.5px] text-hit">
                       {scenario.pythonResult}
                     </div>
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-code/60 px-3 py-2 font-mono text-[10.5px] text-muted-foreground">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/60 bg-code/60 px-3 py-2 font-mono text-[10.5px] text-muted-foreground">
                   <span className="inline-flex items-center gap-1.5">
                     <Sigma className="size-3 text-brand" />
                     Deterministic · auditable
@@ -540,7 +540,7 @@ export function LandingPage() {
             </span>
           </div>
 
-          <div className="glass-card overflow-hidden rounded-2xl border border-border/80 p-5 backdrop-blur-2xl backdrop-saturate-150">
+          <div className="glass-card overflow-hidden rounded-xl border border-border/80 p-5 backdrop-blur-2xl backdrop-saturate-150">
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
               {PIPELINE_NODES.map((node, i) => {
                 const Icon = node.icon;
@@ -560,7 +560,7 @@ export function LandingPage() {
                     >
                       <span
                         className={cn(
-                          "grid size-8 shrink-0 place-items-center rounded-lg border",
+                          "grid size-8 shrink-0 place-items-center rounded-xl border",
                           active
                             ? "border-brand/40 bg-brand/20 text-brand"
                             : "border-border bg-surface/80 text-muted-foreground",
@@ -620,7 +620,7 @@ export function LandingPage() {
                 key={title}
                 className="glass-card flex items-start gap-3 rounded-xl border border-border/80 p-5 backdrop-blur-2xl backdrop-saturate-150 transition hover:border-brand/40"
               >
-                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-surface/80 text-brand">
+                <span className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-xl border border-border bg-surface/80 text-brand">
                   <Icon className="size-4" />
                 </span>
                 <div className="min-w-0">

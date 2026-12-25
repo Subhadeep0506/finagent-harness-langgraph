@@ -15,6 +15,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { resolveEvidenceForCitation } from "@/lib/api/adapter";
 import { fmtUsd, fmtValue } from "@/lib/sim/engine";
 import type { AssistantMessage, Phase } from "@/lib/sim/types";
 import { useStore } from "@/lib/store";
@@ -93,7 +94,7 @@ function TraceAccordion({
   }, [live, m.trace.length, open]);
 
   return (
-    <div className="rounded-2xl border border-border bg-card">
+    <div className="rounded-xl border border-border bg-card">
       <Button
         variant="plain"
         size="plain"
@@ -153,68 +154,68 @@ function TraceAccordion({
               style={
                 isCapped
                   ? {
-                      maskImage: "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
-                      WebkitMaskImage:
-                        "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
-                    }
+                    maskImage: "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
+                    WebkitMaskImage:
+                      "linear-gradient(to bottom, transparent 0%, black 32%, black 100%)",
+                  }
                   : undefined
               }
             >
-            {m.trace.map((t) => {
-              const selected = drawer.open && drawer.traceId === t.id && drawer.messageId === m.id;
-              return (
-                <li key={t.id}>
-                  <Button
-                    variant="plain"
-                    size="plain"
-                    onClick={() =>
-                      openEvidence({
-                        evidenceId: t.evidenceId ?? null,
-                        traceId: t.id,
-                        messageId: m.id,
-                      })
-                    }
-                    className={cn(
-                      "grid w-full grid-cols-[16px_16px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded px-1.5 py-1 text-left text-[12.5px] hover:bg-accent",
-                      selected && "bg-accent ring-1 ring-brand/50",
-                    )}
-                  >
-                    <StatusIcon status={t.status} />
-                    <KindIcon kind={t.kind} className="text-muted-foreground" />
-                    <span
+              {m.trace.map((t) => {
+                const selected = drawer.open && drawer.traceId === t.id && drawer.messageId === m.id;
+                return (
+                  <li key={t.id}>
+                    <Button
+                      variant="plain"
+                      size="plain"
+                      onClick={() =>
+                        openEvidence({
+                          evidenceId: t.evidenceId ?? null,
+                          traceId: t.id,
+                          messageId: m.id,
+                        })
+                      }
                       className={cn(
-                        "truncate",
-                        t.status === "warn" && "text-warn",
-                        t.status === "error" && "text-negative",
+                        "grid w-full grid-cols-[16px_16px_minmax(0,1fr)_auto_auto] items-center gap-2 rounded px-1.5 py-1 text-left text-[12.5px] hover:bg-accent",
+                        selected && "bg-accent ring-1 ring-brand/50",
                       )}
                     >
-                      {t.label}
-                    </span>
-                    <span
-                      className={cn(
-                        "font-mono text-[10px] uppercase tracking-wide",
-                        t.status === "running" && "text-brand",
-                        t.status === "ok" && "text-hit",
-                        t.status === "warn" && "text-warn",
-                        t.status === "error" && "text-negative",
-                      )}
-                    >
-                      {t.rawStatus ??
-                        (t.status === "running"
-                          ? "started"
-                          : t.status === "error"
-                            ? "failed"
-                            : t.status === "warn"
-                              ? "waiting"
-                              : "done")}
-                    </span>
-                    <span className="tnum min-w-11 text-right font-mono text-[11px] text-muted-foreground">
-                      {t.status === "running" ? "…" : t.latencyMs ? fmtMs(t.latencyMs) : ""}
-                    </span>
-                  </Button>
-                </li>
-              );
-            })}
+                      <StatusIcon status={t.status} />
+                      <KindIcon kind={t.kind} className="text-muted-foreground" />
+                      <span
+                        className={cn(
+                          "truncate",
+                          t.status === "warn" && "text-warn",
+                          t.status === "error" && "text-negative",
+                        )}
+                      >
+                        {t.label}
+                      </span>
+                      <span
+                        className={cn(
+                          "font-mono text-[10px] uppercase tracking-wide",
+                          t.status === "running" && "text-brand",
+                          t.status === "ok" && "text-hit",
+                          t.status === "warn" && "text-warn",
+                          t.status === "error" && "text-negative",
+                        )}
+                      >
+                        {t.rawStatus ??
+                          (t.status === "running"
+                            ? "started"
+                            : t.status === "error"
+                              ? "failed"
+                              : t.status === "warn"
+                                ? "waiting"
+                                : "done")}
+                      </span>
+                      <span className="tnum min-w-11 text-right font-mono text-[11px] text-muted-foreground">
+                        {t.status === "running" ? "…" : t.latencyMs ? fmtMs(t.latencyMs) : ""}
+                      </span>
+                    </Button>
+                  </li>
+                );
+              })}
             </ol>
             {m.trace.length > 5 && (
               <div className="flex justify-center pt-0.5">
@@ -304,7 +305,7 @@ function ResponseCard({
 
   const renderCitation = (n: number, key: string) => {
     const cite = r?.citations.find((c) => c.n === n);
-    const liveCite = liveCitations[n - 1];
+    const liveCite = liveCitations.find((c) => c.id === n) ?? liveCitations[n - 1];
     const locked = r ? !m.citationsVerified : false;
     const title = cite?.label ?? liveCite?.label;
     return (
@@ -312,11 +313,22 @@ function ResponseCard({
         variant="plain"
         size="plain"
         key={key}
-        disabled={locked || (!cite && !liveCite)}
+        disabled={locked || (!cite && !liveCite && m.evidence.length === 0)}
         onClick={() => {
-          if (cite) openEvidence({ evidenceId: cite.evidenceId, messageId: m.id });
-          else if (liveCite?.url) window.open(liveCite.url, "_blank", "noreferrer");
-          else if (m.evidence[0]) openEvidence({ evidenceId: m.evidence[0].id, messageId: m.id });
+          if (cite) {
+            openEvidence({ evidenceId: cite.evidenceId, messageId: m.id });
+            return;
+          }
+          const resolved = resolveEvidenceForCitation(liveCite, n, m.evidence);
+          if (resolved.evidenceId) {
+            openEvidence({
+              evidenceId: resolved.evidenceId,
+              messageId: m.id,
+              tab: resolved.tab,
+            });
+          } else if (liveCite?.url) {
+            window.open(liveCite.url, "_blank", "noreferrer");
+          }
         }}
         title={locked ? "Locked until sources are verified" : title}
         aria-label={`Citation ${n}${title ? `: ${title}` : ""}`}
@@ -334,7 +346,7 @@ function ResponseCard({
   };
 
   return (
-    <article className="rounded-2xl border border-border bg-card">
+    <article className="rounded-xl border border-border bg-card">
       {r && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-2.5">
           <h3 className="text-sm font-semibold">{r.title}</h3>
@@ -493,28 +505,32 @@ function ResponseCard({
                   </span>
                 </Button>
               ))}
-              {liveCitations.map((c, idx) =>
-                c.url ? (
-                  <a
-                    key={idx}
-                    href={c.url}
-                    target="_blank"
-                    rel="noreferrer"
+              {liveCitations.map((c, idx) => {
+                const n = c.id ?? idx + 1;
+                const resolved = resolveEvidenceForCitation(c, n, m.evidence);
+                return (
+                  <Button
+                    variant="plain"
+                    size="plain"
+                    key={`${n}-${idx}`}
                     title={c.label}
+                    onClick={() => {
+                      if (resolved.evidenceId) {
+                        openEvidence({
+                          evidenceId: resolved.evidenceId,
+                          messageId: m.id,
+                          tab: resolved.tab,
+                        });
+                      } else if (c.url) {
+                        window.open(c.url, "_blank", "noreferrer");
+                      }
+                    }}
                     className="max-w-full min-w-0 truncate rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground hover:bg-accent hover:text-foreground"
                   >
-                    [{idx + 1}] {c.label}
-                  </a>
-                ) : (
-                  <span
-                    key={idx}
-                    title={c.label}
-                    className="max-w-full min-w-0 truncate rounded border border-border px-2 py-0.5 text-[11px] text-muted-foreground"
-                  >
-                    [{idx + 1}] {c.label}
-                  </span>
-                ),
-              )}
+                    [{n}] {c.label}
+                  </Button>
+                );
+              })}
             </div>
           )}
           {followUps.length > 0 && onFollowUp && (
@@ -550,11 +566,11 @@ function ResponseCard({
           title={
             m.usage.by_model
               ? Object.entries(m.usage.by_model)
-                  .map(
-                    ([model, u]) =>
-                      `${model}: ${u.total_tokens.toLocaleString()} tok ($${u.estimated_cost_usd.toFixed(4)}, ${u.calls} call${u.calls === 1 ? "" : "s"})`,
-                  )
-                  .join("\n")
+                .map(
+                  ([model, u]) =>
+                    `${model}: ${u.total_tokens.toLocaleString()} tok ($${u.estimated_cost_usd.toFixed(4)}, ${u.calls} call${u.calls === 1 ? "" : "s"})`,
+                )
+                .join("\n")
               : undefined
           }
         >

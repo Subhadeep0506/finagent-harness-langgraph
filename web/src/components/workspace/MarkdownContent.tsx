@@ -13,7 +13,8 @@ function renderInline(
   renderCitation?: (n: number, key: string) => ReactNode,
   keyPrefix = "i",
 ): ReactNode[] {
-  const pattern = /(\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[\d+\])/g;
+  const pattern =
+    /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|\*[^*]+\*|`[^`]+`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\[\d+\])/g;
   const parts: ReactNode[] = [];
   let lastIndex = 0;
   let match: RegExpExecArray | null;
@@ -26,7 +27,13 @@ function renderInline(
     const token = match[0];
     const key = `${keyPrefix}-${idx++}`;
 
-    if (token.startsWith("**") && token.endsWith("**")) {
+    if (token.startsWith("***") && token.endsWith("***") && token.length > 6) {
+      parts.push(
+        <strong key={key} className="font-semibold italic text-foreground">
+          {renderInline(token.slice(3, -3), renderCitation, `${key}bi`)}
+        </strong>,
+      );
+    } else if (token.startsWith("**") && token.endsWith("**")) {
       parts.push(
         <strong key={key} className="font-semibold text-foreground">
           {renderInline(token.slice(2, -2), renderCitation, `${key}b`)}
@@ -35,7 +42,7 @@ function renderInline(
     } else if (token.startsWith("*") && token.endsWith("*")) {
       parts.push(
         <em key={key} className="italic">
-          {token.slice(1, -1)}
+          {renderInline(token.slice(1, -1), renderCitation, `${key}em`)}
         </em>,
       );
     } else if (token.startsWith("`") && token.endsWith("`")) {
@@ -121,7 +128,13 @@ export function MarkdownContent({ text, renderCitation, className }: MarkdownCon
       continue;
     }
 
-    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(line)) {
+      blocks.push(<hr key={`hr-${i}`} className="border-t border-border/70" />);
+      i += 1;
+      continue;
+    }
+
+    const heading = line.match(/^\s*(#{1,6})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
       const cls =
@@ -129,13 +142,34 @@ export function MarkdownContent({ text, renderCitation, className }: MarkdownCon
           ? "text-lg font-semibold tracking-tight text-foreground"
           : level === 2
             ? "text-[15.5px] font-semibold tracking-tight text-foreground"
-            : "text-[14px] font-semibold text-foreground";
+            : level === 3
+              ? "text-[14.5px] font-semibold text-foreground"
+              : level === 4
+                ? "text-[14px] font-semibold text-foreground"
+                : "text-[13.5px] font-semibold text-foreground/95";
       blocks.push(
         <div key={`h-${i}`} className={cn("pt-1", cls)}>
           {renderInline(heading[2], renderCitation, `h${i}`)}
         </div>,
       );
       i += 1;
+      continue;
+    }
+
+    if (/^\s*>\s?/.test(line)) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) {
+        quoteLines.push(lines[i].replace(/^\s*>\s?/, ""));
+        i += 1;
+      }
+      blocks.push(
+        <blockquote
+          key={`bq-${i}`}
+          className="border-l-2 border-brand/50 pl-3 text-[13.5px] italic leading-relaxed text-muted-foreground"
+        >
+          {renderInline(quoteLines.join(" "), renderCitation, `bq${i}`)}
+        </blockquote>,
+      );
       continue;
     }
 
@@ -231,7 +265,9 @@ export function MarkdownContent({ text, renderCitation, className }: MarkdownCon
       i < lines.length &&
       lines[i].trim() &&
       !lines[i].trim().startsWith("```") &&
-      !/^(#{1,4})\s+/.test(lines[i]) &&
+      !/^\s*(?:---+|___+|\*\*\*+)\s*$/.test(lines[i]) &&
+      !/^\s*(#{1,6})\s+/.test(lines[i]) &&
+      !/^\s*>\s?/.test(lines[i]) &&
       !/^\s*[-*]\s+/.test(lines[i]) &&
       !/^\s*\d+\.\s+/.test(lines[i]) &&
       !(lines[i].includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]))

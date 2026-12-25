@@ -44,7 +44,7 @@ function InlineHitlCard({ children, className }: { children: React.ReactNode; cl
       role="region"
       aria-label="Agent approval prompt"
       className={cn(
-        "overflow-hidden rounded-2xl border border-amber-500/40 bg-card/90 shadow-2xl backdrop-blur-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
+        "overflow-hidden rounded-xl border border-amber-500/40 bg-card/90 shadow-2xl backdrop-blur-xl animate-in fade-in-0 slide-in-from-bottom-2 duration-200",
         className,
       )}
     >
@@ -218,125 +218,125 @@ function ClarificationForm({
             <span className="hidden opacity-70 sm:inline">· Enter ↵ / Esc</span>
           </div>
         </div>
-          {questions.length > 1 && (
-            <div className="mt-2.5 flex gap-1">
-              {questions.map((q, i) => (
-                <div
-                  key={q.fragment_id}
-                  className={cn(
-                    "h-1 flex-1 rounded-full transition-colors",
-                    i <= step ? "bg-brand" : "bg-border",
-                  )}
-                />
-              ))}
-            </div>
+        {questions.length > 1 && (
+          <div className="mt-2.5 flex gap-1">
+            {questions.map((q, i) => (
+              <div
+                key={q.fragment_id}
+                className={cn(
+                  "h-1 flex-1 rounded-full transition-colors",
+                  i <= step ? "bg-brand" : "bg-border",
+                )}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className="max-h-[40vh] space-y-3 overflow-y-auto px-4 py-3">
+        <div className="space-y-0.5 text-left">
+          <h3 className="text-[15px] font-semibold leading-snug">
+            {current.question || current.query}
+          </h3>
+          {current.reason && (
+            <p className="text-[12px] text-muted-foreground">{current.reason}</p>
           )}
         </div>
 
-        <div className="max-h-[40vh] space-y-3 overflow-y-auto px-4 py-3">
-          <div className="space-y-0.5 text-left">
-            <h3 className="text-[15px] font-semibold leading-snug">
-              {current.question || current.query}
-            </h3>
-            {current.reason && (
-              <p className="text-[12px] text-muted-foreground">{current.reason}</p>
-            )}
-          </div>
-
-          {(current.options ?? []).length > 0 && (
-            <div className="space-y-2" role={isMulti ? "group" : "radiogroup"}>
-              {(current.options ?? []).map((opt) => {
-                const active = picks.includes(opt.label);
-                return (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    onClick={() => toggleOption(opt.label)}
+        {(current.options ?? []).length > 0 && (
+          <div className="space-y-2" role={isMulti ? "group" : "radiogroup"}>
+            {(current.options ?? []).map((opt) => {
+              const active = picks.includes(opt.label);
+              return (
+                <button
+                  key={opt.label}
+                  type="button"
+                  onClick={() => toggleOption(opt.label)}
+                  className={cn(
+                    "flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors",
+                    active
+                      ? "border-brand bg-brand/10"
+                      : "border-border bg-card hover:border-ring/60 hover:bg-surface",
+                  )}
+                >
+                  <span
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-xl border px-3.5 py-2.5 text-left transition-colors",
+                      "mt-0.5 grid size-4 shrink-0 place-items-center border",
+                      isMulti ? "rounded-[4px]" : "rounded-full",
                       active
-                        ? "border-brand bg-brand/10"
-                        : "border-border bg-card hover:border-ring/60 hover:bg-surface",
+                        ? "border-brand bg-brand text-brand-foreground"
+                        : "border-muted-foreground/40",
                     )}
                   >
-                    <span
-                      className={cn(
-                        "mt-0.5 grid size-4 shrink-0 place-items-center border",
-                        isMulti ? "rounded-[4px]" : "rounded-full",
-                        active
-                          ? "border-brand bg-brand text-brand-foreground"
-                          : "border-muted-foreground/40",
-                      )}
-                    >
-                      {active && <Check className="size-2.5 stroke-[3]" />}
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground">
-                        {opt.label}
-                        {opt.recommended && (
-                          <span className="rounded border border-hit/40 bg-hit/10 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-hit">
-                            Recommended
-                          </span>
-                        )}
-                      </span>
-                      {opt.description && (
-                        <span className="mt-0.5 block text-[12px] text-muted-foreground">
-                          {opt.description}
+                    {active && <Check className="size-2.5 stroke-[3]" />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2 text-[13px] font-medium text-foreground">
+                      {opt.label}
+                      {opt.recommended && (
+                        <span className="rounded border border-hit/40 bg-hit/10 px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-hit">
+                          Recommended
                         </span>
                       )}
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div className="space-y-1.5">
-            <label className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-              {(current.options ?? []).length > 0 ? "Or specify something else" : "Your answer"}
-            </label>
-            <Input
-              value={customText}
-              onChange={(e) => setCustom((prev) => ({ ...prev, [fid]: e.target.value }))}
-              placeholder="Type a custom answer or extra context…"
-              aria-label={`Custom answer for ${fid}`}
-            />
+                    {opt.description && (
+                      <span className="mt-0.5 block text-[12px] text-muted-foreground">
+                        {opt.description}
+                      </span>
+                    )}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-        </div>
+        )}
 
-        <div className="flex items-center justify-between border-t border-border bg-surface/50 px-5 py-3">
+        <div className="space-y-1.5">
+          <label className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            {(current.options ?? []).length > 0 ? "Or specify something else" : "Your answer"}
+          </label>
+          <Input
+            value={customText}
+            onChange={(e) => setCustom((prev) => ({ ...prev, [fid]: e.target.value }))}
+            placeholder="Type a custom answer or extra context…"
+            aria-label={`Custom answer for ${fid}`}
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center justify-between border-t border-border bg-surface/50 px-5 py-3">
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={step === 0}
+          onClick={() => setStep((s) => Math.max(0, s - 1))}
+          className="gap-1"
+        >
+          <ChevronLeft className="size-4" />
+          Back
+        </Button>
+        {isLast ? (
           <Button
-            variant="ghost"
             size="sm"
-            disabled={step === 0}
-            onClick={() => setStep((s) => Math.max(0, s - 1))}
+            disabled={!hasAnswer}
+            onClick={submitAll}
+            className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90"
+          >
+            <Check className="size-3.5" />
+            Submit answers
+          </Button>
+        ) : (
+          <Button
+            size="sm"
+            disabled={!hasAnswer}
+            onClick={() => setStep((s) => s + 1)}
             className="gap-1"
           >
-            <ChevronLeft className="size-4" />
-            Back
+            Next
+            <ChevronRight className="size-4" />
           </Button>
-          {isLast ? (
-            <Button
-              size="sm"
-              disabled={!hasAnswer}
-              onClick={submitAll}
-              className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90"
-            >
-              <Check className="size-3.5" />
-              Submit answers
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              disabled={!hasAnswer}
-              onClick={() => setStep((s) => s + 1)}
-              className="gap-1"
-            >
-              Next
-              <ChevronRight className="size-4" />
-            </Button>
-          )}
-        </div>
+        )}
+      </div>
     </InlineHitlCard>
   );
 }
@@ -388,92 +388,92 @@ function PlanReviewForm({
         </div>
       </div>
 
-        <div className="max-h-[55vh] space-y-2.5 overflow-y-auto px-5 py-4">
-          {items.map((fp, i) => {
-            const fid = fp.fragment_id ?? `f${i + 1}`;
-            const mode = modes[fid] ?? (fp.use_cache ? "cache" : "fresh");
-            return (
-              <div key={fid} className="space-y-2 rounded-xl border border-border bg-card p-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-[10.5px] font-semibold text-brand">
-                        {fid}
+      <div className="max-h-[55vh] space-y-2.5 overflow-y-auto px-5 py-4">
+        {items.map((fp, i) => {
+          const fid = fp.fragment_id ?? `f${i + 1}`;
+          const mode = modes[fid] ?? (fp.use_cache ? "cache" : "fresh");
+          return (
+            <div key={fid} className="space-y-2 rounded-xl border border-border bg-card p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="font-mono text-[10.5px] font-semibold text-brand">
+                      {fid}
+                    </span>
+                    {fp.label && (
+                      <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
+                        {fp.label}
                       </span>
-                      {fp.label && (
-                        <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] uppercase text-muted-foreground">
-                          {fp.label}
-                        </span>
-                      )}
-                      {typeof fp.cache_score === "number" && (
-                        <span className="rounded border border-hit/40 bg-hit/10 px-1.5 py-0.5 font-mono text-[9.5px] text-hit">
-                          cache {(fp.cache_score * 100).toFixed(0)}%
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 text-[13px] font-medium text-foreground">
-                      {fp.fragment_query || fp.reason || "Sub-question"}
-                    </div>
-                    {fp.reason && fp.fragment_query && (
-                      <p className="mt-0.5 text-[12px] text-muted-foreground">{fp.reason}</p>
+                    )}
+                    {typeof fp.cache_score === "number" && (
+                      <span className="rounded border border-hit/40 bg-hit/10 px-1.5 py-0.5 font-mono text-[9.5px] text-hit">
+                        cache {(fp.cache_score * 100).toFixed(0)}%
+                      </span>
                     )}
                   </div>
-                </div>
-
-                <div className="inline-flex rounded-md border border-border bg-surface p-0.5">
-                  {(["cache", "fresh", "skip"] as const).map((opt) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      disabled={opt === "cache" && !fp.has_cache_response && !fp.use_cache}
-                      onClick={() => setModes((prev) => ({ ...prev, [fid]: opt }))}
-                      className={cn(
-                        "rounded px-2.5 py-1 font-mono text-[10.5px] capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                        mode === opt
-                          ? "bg-card text-foreground shadow-sm ring-1 ring-border"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                    >
-                      {opt === "cache" ? "Use cache" : opt === "fresh" ? "Fetch fresh" : "Skip"}
-                    </button>
-                  ))}
+                  <div className="mt-1 text-[13px] font-medium text-foreground">
+                    {fp.fragment_query || fp.reason || "Sub-question"}
+                  </div>
+                  {fp.reason && fp.fragment_query && (
+                    <p className="mt-0.5 text-[12px] text-muted-foreground">{fp.reason}</p>
+                  )}
                 </div>
               </div>
-            );
-          })}
 
-          <div className="space-y-1.5 pt-1">
-            <label className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-              Adjustments or feedback (optional)
-            </label>
-            <Textarea
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
-              placeholder="e.g. Include Q2 numbers as well or focus on cash flow…"
-              rows={2}
-            />
-          </div>
-        </div>
+              <div className="inline-flex rounded-xl border border-border bg-surface p-0.5">
+                {(["cache", "fresh", "skip"] as const).map((opt) => (
+                  <button
+                    key={opt}
+                    type="button"
+                    disabled={opt === "cache" && !fp.has_cache_response && !fp.use_cache}
+                    onClick={() => setModes((prev) => ({ ...prev, [fid]: opt }))}
+                    className={cn(
+                      "rounded px-2.5 py-1 font-mono text-[10.5px] capitalize transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                      mode === opt
+                        ? "bg-card text-foreground shadow-sm ring-1 ring-border"
+                        : "text-muted-foreground hover:text-foreground",
+                    )}
+                  >
+                    {opt === "cache" ? "Use cache" : opt === "fresh" ? "Fetch fresh" : "Skip"}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        })}
 
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-surface/50 px-5 py-3">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => onResolve({ approved: false, feedback: feedback.trim() })}
-          >
-            <X className="size-3.5" />
-            Reject
-          </Button>
-          <Button
-            size="sm"
-            className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90"
-            onClick={() => onResolve({ approved: true, modes, feedback: feedback.trim() })}
-          >
-            <Check className="size-3.5" />
-            Approve plan
-          </Button>
+        <div className="space-y-1.5 pt-1">
+          <label className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            Adjustments or feedback (optional)
+          </label>
+          <Textarea
+            value={feedback}
+            onChange={(e) => setFeedback(e.target.value)}
+            placeholder="e.g. Include Q2 numbers as well or focus on cash flow…"
+            rows={2}
+          />
         </div>
+      </div>
+
+      <div className="flex items-center justify-end gap-2 border-t border-border bg-surface/50 px-5 py-3">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5"
+          onClick={() => onResolve({ approved: false, feedback: feedback.trim() })}
+        >
+          <X className="size-3.5" />
+          Reject
+        </Button>
+        <Button
+          size="sm"
+          className="gap-1.5 bg-brand text-brand-foreground hover:bg-brand/90"
+          onClick={() => onResolve({ approved: true, modes, feedback: feedback.trim() })}
+        >
+          <Check className="size-3.5" />
+          Approve plan
+        </Button>
+      </div>
     </InlineHitlCard>
   );
 }
@@ -549,107 +549,107 @@ function ExecutionApprovalForm({
       </div>
 
       <div className="max-h-[38vh] space-y-2.5 overflow-y-auto px-4 py-3">
-          {tasks.map((t, i) => {
-            const fid = t.fragment_id ?? `t${i}`;
-            const isChecked = checked[fid] ?? true;
-            return (
-              <div
-                key={fid}
-                className={cn(
-                  "space-y-2 rounded-xl border p-3 transition-colors",
-                  isChecked ? "border-border bg-card" : "border-border/60 bg-surface/40 opacity-65",
-                )}
-              >
-                <div className="flex items-start gap-2.5">
-                  <Checkbox
-                    className="mt-0.5"
-                    checked={isChecked}
-                    aria-label={`Include ${fid}`}
-                    onCheckedChange={(v) => setChecked((prev) => ({ ...prev, [fid]: Boolean(v) }))}
-                  />
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <ActionIcon action={t.action} />
-                      <span className="font-mono text-[11.5px] font-semibold text-foreground">
-                        {t.action}
+        {tasks.map((t, i) => {
+          const fid = t.fragment_id ?? `t${i}`;
+          const isChecked = checked[fid] ?? true;
+          return (
+            <div
+              key={fid}
+              className={cn(
+                "space-y-2 rounded-xl border p-3 transition-colors",
+                isChecked ? "border-border bg-card" : "border-border/60 bg-surface/40 opacity-65",
+              )}
+            >
+              <div className="flex items-start gap-2.5">
+                <Checkbox
+                  className="mt-0.5"
+                  checked={isChecked}
+                  aria-label={`Include ${fid}`}
+                  onCheckedChange={(v) => setChecked((prev) => ({ ...prev, [fid]: Boolean(v) }))}
+                />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <ActionIcon action={t.action} />
+                    <span className="font-mono text-[11.5px] font-semibold text-foreground">
+                      {t.action}
+                    </span>
+                    <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
+                      wave {t.wave ?? 1}
+                    </span>
+                    {t.scrape && (
+                      <span className="rounded border border-hit/40 bg-hit/10 px-1.5 py-0.5 font-mono text-[9.5px] text-hit">
+                        + scrape
                       </span>
-                      <span className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground">
-                        wave {t.wave ?? 1}
+                    )}
+                    {(t.tools ?? []).map((tool) => (
+                      <span
+                        key={tool}
+                        className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground"
+                      >
+                        {tool}
                       </span>
-                      {t.scrape && (
-                        <span className="rounded border border-hit/40 bg-hit/10 px-1.5 py-0.5 font-mono text-[9.5px] text-hit">
-                          + scrape
-                        </span>
-                      )}
-                      {(t.tools ?? []).map((tool) => (
-                        <span
-                          key={tool}
-                          className="rounded bg-muted px-1.5 py-0.5 font-mono text-[9.5px] text-muted-foreground"
-                        >
-                          {tool}
-                        </span>
-                      ))}
-                    </div>
-
-                    {t.rationale && (
-                      <p className="text-[12px] text-muted-foreground">
-                        <span className="font-medium text-foreground/80">Why: </span>
-                        {t.rationale}
-                      </p>
-                    )}
-
-                    <Input
-                      value={queries[fid] ?? ""}
-                      onChange={(e) => setQueries((prev) => ({ ...prev, [fid]: e.target.value }))}
-                      disabled={!isChecked}
-                      className="h-8 font-mono text-[11.5px]"
-                      aria-label={`Query for ${fid}`}
-                    />
-
-                    {t.instructions && (
-                      <p className="rounded bg-surface px-2 py-1 text-[11px] text-muted-foreground">
-                        {t.instructions}
-                      </p>
-                    )}
+                    ))}
                   </div>
+
+                  {t.rationale && (
+                    <p className="text-[12px] text-muted-foreground">
+                      <span className="font-medium text-foreground/80">Why: </span>
+                      {t.rationale}
+                    </p>
+                  )}
+
+                  <Input
+                    value={queries[fid] ?? ""}
+                    onChange={(e) => setQueries((prev) => ({ ...prev, [fid]: e.target.value }))}
+                    disabled={!isChecked}
+                    className="h-8 font-mono text-[11.5px]"
+                    aria-label={`Query for ${fid}`}
+                  />
+
+                  {t.instructions && (
+                    <p className="rounded bg-surface px-2 py-1 text-[11px] text-muted-foreground">
+                      {t.instructions}
+                    </p>
+                  )}
                 </div>
               </div>
-            );
-          })}
+            </div>
+          );
+        })}
 
-          <div className="space-y-1.5 pt-1">
-            <label className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
-              Optional note
-            </label>
-            <Textarea
-              value={feedback}
-              onChange={(e) => setFeedback(e.target.value)}
-              placeholder="Add constraints or instructions for the agent…"
-              rows={2}
-            />
-          </div>
+        <div className="space-y-1.5 pt-1">
+          <label className="font-mono text-[10.5px] uppercase tracking-wider text-muted-foreground">
+            Optional note
+          </label>
+          <Textarea
+            value={feedback}
+            onChange={(e) => setFeedback(e.target.value)}
+            placeholder="Add constraints or instructions for the agent…"
+            rows={2}
+          />
         </div>
+      </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border/70 bg-surface/50 px-4 py-2.5">
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5 rounded-xl"
-            onClick={() => onResolve({ approved: false, feedback: feedback.trim() })}
-          >
-            <X className="size-3.5" />
-            Cancel run
-          </Button>
-          <Button
-            size="sm"
-            disabled={selectedIds.length === 0}
-            className="gap-1.5 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
-            onClick={submitApprove}
-          >
-            <Check className="size-3.5" />
-            Run selected ({selectedIds.length})
-          </Button>
-        </div>
+      <div className="flex items-center justify-end gap-2 border-t border-border/70 bg-surface/50 px-4 py-2.5">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-1.5 rounded-xl"
+          onClick={() => onResolve({ approved: false, feedback: feedback.trim() })}
+        >
+          <X className="size-3.5" />
+          Cancel run
+        </Button>
+        <Button
+          size="sm"
+          disabled={selectedIds.length === 0}
+          className="gap-1.5 rounded-xl bg-brand text-brand-foreground hover:bg-brand/90"
+          onClick={submitApprove}
+        >
+          <Check className="size-3.5" />
+          Run selected ({selectedIds.length})
+        </Button>
+      </div>
     </InlineHitlCard>
   );
 }

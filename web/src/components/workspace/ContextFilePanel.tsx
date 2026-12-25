@@ -17,9 +17,9 @@ function fileExt(name: string) {
   const idx = name.lastIndexOf(".");
   return idx > 0
     ? name
-        .slice(idx + 1)
-        .toUpperCase()
-        .slice(0, 5)
+      .slice(idx + 1)
+      .toUpperCase()
+      .slice(0, 5)
     : "FILE";
 }
 
@@ -111,7 +111,7 @@ export function ContextFilePanel() {
           ingest(e.dataTransfer.files);
         }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed px-4 py-6 text-center transition-colors",
+          "flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed px-4 py-6 text-center transition-colors",
           dragging
             ? "border-brand bg-accent/70"
             : "border-border bg-surface hover:border-brand/60 hover:bg-accent/40",
@@ -134,11 +134,11 @@ export function ContextFilePanel() {
           <span className="tnum font-mono text-[11px] text-muted-foreground">{files.length}</span>
         </div>
         {files.length === 0 ? (
-          <p className="rounded-lg border border-border bg-surface px-3.5 py-4 text-center text-xs text-muted-foreground">
+          <p className="rounded-xl border border-border bg-surface px-3.5 py-4 text-center text-xs text-muted-foreground">
             No context files uploaded yet.
           </p>
         ) : (
-          <ul className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-surface">
+          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
             {files.map((file) => (
               <li key={file.id} className="flex items-center gap-3 px-3 py-2.5">
                 <FileKindIcon name={file.name} />

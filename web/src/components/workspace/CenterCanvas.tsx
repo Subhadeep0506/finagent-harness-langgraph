@@ -42,7 +42,7 @@ export function CenterCanvas() {
   }, [lastLen, lastText, thread?.id]);
 
   return (
-    <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl bg-canvas">
+    <main className="relative flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-canvas">
       <div className="absolute inset-x-0 top-0 z-10 flex h-12 shrink-0 items-center gap-2 border-b border-border/40 bg-canvas/70 px-4 backdrop-blur-xl">
         <h1 className="min-w-0 truncate text-sm font-semibold">
           {thread?.title ?? "New research"}
@@ -94,7 +94,7 @@ export function CenterCanvas() {
                     size="plain"
                     key={s}
                     onClick={() => fillDraft(s)}
-                    className="whitespace-normal rounded-2xl border border-border bg-card p-3.5 text-left text-[13px] hover:border-ring"
+                    className="whitespace-normal rounded-xl border border-border bg-card p-3.5 text-left text-[13px] hover:border-ring"
                   >
                     {s}
                   </Button>
@@ -105,7 +105,7 @@ export function CenterCanvas() {
           {thread?.messages.map((m) =>
             m.role === "user" ? (
               <div key={m.id} className="flex items-start justify-end gap-2.5">
-                <div className="max-w-[78%] rounded-2xl rounded-tr-sm border border-border/60 bg-secondary px-4 py-2.5 text-[14px]">
+                <div className="max-w-[78%] rounded-xl rounded-tr-sm border border-border/60 bg-secondary px-4 py-2.5 text-[14px]">
                   {m.text.split(/(@[^\s]+)/g).map((p, i) =>
                     p.startsWith("@") ? (
                       <span key={i} className="font-mono text-brand">

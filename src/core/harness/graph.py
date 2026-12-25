@@ -480,18 +480,34 @@ async def cache_write_node(state: HarnessState) -> dict[str, Any]:
         return {}
 
     fragments_by_id = {f.get("fragment_id"): f for f in (state.get("fragments") or [])}
-    results_by_id = {r.get("fragment_id"): r for r in (state.get("execution_results") or [])}
+    results_by_frag: dict[str, list[dict[str, Any]]] = {}
+    for res in state.get("execution_results") or []:
+        fid = res.get("fragment_id")
+        if fid:
+            results_by_frag.setdefault(str(fid), []).append(res)
     scope_id = state.get("scope_id") or "finqa_cache"
     cache = get_semantic_cache()
+
+    preferred_actions = (
+        ActionType.PYTHON_MATH.value,
+        ActionType.SQL_QUERY.value,
+        ActionType.RAG_SEARCH.value,
+        ActionType.WEB_SEARCH.value,
+    )
 
     written = 0
     for frag_id in cacheable_ids:
         frag = fragments_by_id.get(frag_id)
-        result = results_by_id.get(frag_id)
-        if not frag or not result:
+        candidates = [
+            r for r in (results_by_frag.get(str(frag_id)) or [])
+            if r.get("status") == ExecutionStatus.SUCCESS.value
+        ]
+        if not frag or not candidates:
             continue
-        if result.get("status") != ExecutionStatus.SUCCESS.value:
-            continue
+        result = next(
+            (r for r in candidates if r.get("action") in preferred_actions),
+            candidates[0],
+        )
         query_text = frag.get("query", "").strip()
         if not query_text:
             continue

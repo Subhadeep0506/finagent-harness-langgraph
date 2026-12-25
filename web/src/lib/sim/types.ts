@@ -191,6 +191,17 @@ export interface UserMessage {
   forceRefresh: boolean;
 }
 
+export interface LiveCitation {
+  id?: number;
+  fragmentId?: string;
+  source?: string;
+  adsh?: string;
+  tag?: string;
+  snippet?: string;
+  label: string;
+  url?: string;
+}
+
 export interface AssistantMessage {
   id: string;
   role: "assistant";
@@ -206,7 +217,7 @@ export interface AssistantMessage {
   response: ResponsePayload | null;
   approvalLog: ApprovalEntry[];
   totalMs: number;
-  liveCitations?: { label: string; url?: string }[];
+  liveCitations?: LiveCitation[];
   followUps?: string[];
   chartPayload?: Record<string, unknown> | null;
   usage?: {

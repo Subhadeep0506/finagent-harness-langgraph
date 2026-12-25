@@ -414,9 +414,14 @@ export const useStore = create<State>()(
       openEvidence: ({ evidenceId = null, traceId = null, messageId = null, tab }) =>
         set((s) => {
           const thread = s.threads.find((t) => t.id === s.activeThreadId);
-          const ev = thread?.messages
-            .flatMap((m) => (m.role === "assistant" ? m.evidence : []))
-            .find((e) => e.id === evidenceId);
+          const targetMsg =
+            (messageId
+              ? thread?.messages.find((m) => m.id === messageId && m.role === "assistant")
+              : undefined) ?? thread?.messages.findLast((m) => m.role === "assistant");
+          const ev =
+            targetMsg?.role === "assistant"
+              ? targetMsg.evidence.find((e) => e.id === evidenceId)
+              : undefined;
           const t: DrawerTab =
             tab ??
             (ev
@@ -426,7 +431,15 @@ export const useStore = create<State>()(
                   ? "python"
                   : "text"
               : s.drawer.tab);
-          return { drawer: { open: true, tab: t, evidenceId, traceId, messageId } };
+          return {
+            drawer: {
+              open: true,
+              tab: t,
+              evidenceId,
+              traceId,
+              messageId: targetMsg?.id ?? messageId,
+            },
+          };
         }),
       setDrawer: (d) => set((s) => ({ drawer: { ...s.drawer, ...d } })),
       setPendingHitl: (p) => set({ pendingHitl: p }),

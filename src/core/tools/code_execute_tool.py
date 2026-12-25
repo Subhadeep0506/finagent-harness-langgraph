@@ -11,8 +11,38 @@ from src.lib.sandbox import DaytonaEngine
 _CODE_PROMPT = """You write concise, self-contained Python 3 code for financial calculations.
 Rules:
 - Read upstream data from /tmp/upstream.json (already uploaded) using json.load.
+- NEVER write a pass-through script that simply prints or dumps raw upstream data (e.g. `print(json.dumps(data))`).
+- Inspect the upstream JSON structure (typically a list of task results where SQL data lives under `item["output"]["rows"]` and web data under `item["output"]["results"]`).
+- Compute every exact metric requested in `task.query` and `task.instructions`, honoring any formatting rules (e.g. percentage decimals, basis points).
+- If required numeric fields are missing or empty, raise `ValueError("Missing required upstream values: ...")` instead of printing empty output.
 - Do not make network calls or install packages. Standard library (json, math, statistics, decimal, datetime) and pandas/numpy if available are fine.
-- Print final numeric results clearly as JSON on stdout."""
+- Print final computed numeric results clearly as JSON on stdout."""
+
+
+def _expects_upstream_data(task: dict[str, Any]) -> bool:
+    ctx = task.get("context") if isinstance(task.get("context"), dict) else {}
+    return bool((task.get("depends_on") or []) or (ctx.get("upstream_ids") or []))
+
+
+def _has_usable_upstream_data(upstream_results: list[dict[str, Any]]) -> bool:
+    if not upstream_results:
+        return False
+    for item in upstream_results:
+        if not isinstance(item, dict):
+            continue
+        if item.get("status") == "error":
+            continue
+        action = str(item.get("action") or "")
+        out = item.get("output")
+        if action in ("sql_query", "rag_search"):
+            if isinstance(out, dict) and (out.get("rows") or out.get("row_count", 0) > 0):
+                return True
+        elif action == "web_search":
+            if isinstance(out, dict) and (out.get("results") or out.get("scraped_pages")):
+                return True
+        elif out is not None and out != [] and out != {}:
+            return True
+    return False
 
 
 class GeneratedPythonCode(BaseModel):
@@ -95,6 +125,24 @@ async def code_execute_tool(
     upstream_results: list[dict[str, Any]],
     active_context: dict[str, Any],
 ) -> dict[str, Any]:
+    if _expects_upstream_data(task) and not _has_usable_upstream_data(upstream_results):
+        return {
+            "output": {
+                "ok": False,
+                "result": None,
+                "stdout": "",
+                "stderr": "",
+                "exit_code": -1,
+                "timed_out": False,
+                "error": "No usable upstream data received for python_math task.",
+                "code": "",
+                "latency_ms": 0,
+                "sandbox_id": "",
+            },
+            "summary": "Skipped Python execution: expected upstream data was missing or empty.",
+            "citations": [],
+        }
+
     provided_code = task.get("code")
     files = {"/tmp/upstream.json": json.dumps(upstream_results, default=str).encode("utf-8")}
     engine = DaytonaEngine()

@@ -26,7 +26,7 @@ function CopyBtn({ value, label = "Copy" }: { value: string; label?: string }) {
       size="sm"
       className="h-7 gap-1 px-2 text-[11px] text-muted-foreground hover:text-foreground"
       onClick={() => {
-        navigator.clipboard?.writeText(value).catch(() => {});
+        navigator.clipboard?.writeText(value).catch(() => { });
         setCopied(true);
         setTimeout(() => setCopied(false), 1500);
       }}
@@ -58,7 +58,7 @@ function ObjectTable({ rows }: { rows: Record<string, unknown>[] }) {
   ).slice(0, 12);
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border">
+    <div className="overflow-x-auto rounded-xl border border-border">
       <table className="w-full text-left text-[11.5px]">
         <thead className="border-b border-border bg-muted/50 font-mono text-[10.5px] text-muted-foreground">
           <tr>
@@ -191,7 +191,7 @@ function GenericValue({ value, depth = 0 }: { value: unknown; depth?: number }) 
     }
     if (value.includes("\n") || value.length > 160) {
       return (
-        <div className="rounded-md border border-border bg-muted/30 px-2.5 py-2 text-xs leading-relaxed">
+        <div className="rounded-xl border border-border bg-muted/30 px-2.5 py-2 text-xs leading-relaxed">
           <MarkdownContent text={value} />
         </div>
       );
@@ -257,7 +257,7 @@ function GenericValue({ value, depth = 0 }: { value: unknown; depth?: number }) 
             </BranchCollapsible>
           );
           return depth === 0 ? (
-            <div key={k} className="rounded-lg border border-border bg-background/60 p-2.5">
+            <div key={k} className="rounded-xl border border-border bg-background/60 p-2.5">
               {inner}
             </div>
           ) : (
@@ -269,7 +269,7 @@ function GenericValue({ value, depth = 0 }: { value: unknown; depth?: number }) 
             key={k}
             className={cn(
               depth === 0
-                ? "rounded-lg border border-border bg-background/60 p-2.5"
+                ? "rounded-xl border border-border bg-background/60 p-2.5"
                 : "flex flex-wrap items-baseline gap-1.5",
             )}
           >
@@ -324,7 +324,7 @@ function RenderedBlock({ block }: { block: ContentBlock }) {
   if (block.kind === "thinking") {
     const text = typeof block.value === "string" ? block.value : JSON.stringify(block.value, null, 2);
     return (
-      <div className="rounded-md border border-border bg-muted/40">
+      <div className="rounded-xl border border-border bg-muted/40">
         <button
           type="button"
           onClick={() => setThinkOpen((o) => !o)}
@@ -370,7 +370,7 @@ function ChatBubble({ role, content }: { role: string; content: unknown }) {
       : "border-sky-500/30 bg-sky-500/10 text-sky-700 dark:text-sky-300";
 
   return (
-    <div className="rounded-lg border border-border bg-background/70">
+    <div className="rounded-xl border border-border bg-background/70">
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
@@ -457,14 +457,14 @@ function renderToolPayload(data: Record<string, unknown>) {
     return (
       <div className="space-y-3">
         {typeof data.summary === "string" && (
-          <div className="rounded-md border border-border bg-muted/30 px-3 py-2 text-xs">
+          <div className="rounded-xl border border-border bg-muted/30 px-3 py-2 text-xs">
             {data.summary}
           </div>
         )}
         {typeof outputObj.sql === "string" && (
           <div>
             <div className="mb-1 font-mono text-[10.5px] uppercase text-muted-foreground">SQL</div>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-muted/40 p-2.5 font-mono text-[11px]">
+            <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-2.5 font-mono text-[11px]">
               {outputObj.sql}
             </pre>
           </div>
@@ -505,7 +505,7 @@ function renderToolPayload(data: Record<string, unknown>) {
         {typeof outputObj.code === "string" && (
           <div>
             <div className="mb-1 font-mono text-[10.5px] uppercase text-muted-foreground">Code</div>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-muted/40 p-2.5 font-mono text-[11px]">
+            <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-2.5 font-mono text-[11px]">
               {outputObj.code}
             </pre>
           </div>
@@ -515,7 +515,7 @@ function renderToolPayload(data: Record<string, unknown>) {
             <div className="mb-1 flex items-center gap-1 font-mono text-[10.5px] uppercase text-muted-foreground">
               <Terminal className="size-3" /> stdout
             </div>
-            <pre className="overflow-x-auto rounded-lg border border-border bg-muted/40 p-2.5 font-mono text-[11px]">
+            <pre className="overflow-x-auto rounded-xl border border-border bg-muted/40 p-2.5 font-mono text-[11px]">
               {outputObj.stdout}
             </pre>
           </div>
@@ -523,7 +523,7 @@ function renderToolPayload(data: Record<string, unknown>) {
         {typeof outputObj.stderr === "string" && outputObj.stderr && (
           <div>
             <div className="mb-1 font-mono text-[10.5px] uppercase text-destructive">stderr</div>
-            <pre className="overflow-x-auto rounded-lg border border-destructive/40 bg-destructive/10 p-2.5 font-mono text-[11px] text-destructive">
+            <pre className="overflow-x-auto rounded-xl border border-destructive/40 bg-destructive/10 p-2.5 font-mono text-[11px] text-destructive">
               {outputObj.stderr}
             </pre>
           </div>
@@ -536,7 +536,7 @@ function renderToolPayload(data: Record<string, unknown>) {
     return (
       <div className="space-y-2">
         {results.map((item, i) => (
-          <div key={i} className="rounded-lg border border-border bg-background/70 p-2.5 text-xs">
+          <div key={i} className="rounded-xl border border-border bg-background/70 p-2.5 text-xs">
             <div className="flex items-start justify-between gap-2">
               <span className="font-medium text-foreground">
                 {String(item.title ?? item.name ?? item.url ?? `Result ${i + 1}`)}
@@ -582,7 +582,7 @@ function renderNodePayload(data: Record<string, unknown>) {
           {Boolean(form.requires_live_web) && <Badge variant="secondary">live web</Badge>}
         </div>
         {(form.tasks as Record<string, unknown>[]).map((t, i) => (
-          <div key={i} className="rounded-lg border border-border bg-background/70 p-2.5 text-xs">
+          <div key={i} className="rounded-xl border border-border bg-background/70 p-2.5 text-xs">
             <div className="flex flex-wrap items-center gap-1.5">
               <Badge className="h-4 px-1.5 font-mono text-[10px]">{String(t.fragment_id ?? t.task_id ?? i)}</Badge>
               <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px]">
@@ -611,7 +611,7 @@ function renderNodePayload(data: Record<string, unknown>) {
   if (typeof data.answer === "string" && data.answer.length > 0) {
     return (
       <div className="space-y-3">
-        <div className="rounded-lg border border-border bg-background/70 p-3 text-xs leading-relaxed">
+        <div className="rounded-xl border border-border bg-background/70 p-3 text-xs leading-relaxed">
           <MarkdownContent text={data.answer} />
         </div>
         {Array.isArray(data.citations) && data.citations.length > 0 && (
@@ -644,7 +644,7 @@ export function SpanPayloadRenderer({
 }) {
   if (data === null || data === undefined) {
     return (
-      <div className="rounded-lg border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
         {emptyLabel}
       </div>
     );
@@ -677,13 +677,13 @@ export function SpanPayloadRenderer({
       </div>
 
       {viewMode === "json" && (
-        <pre className="max-h-[520px] overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
+        <pre className="max-h-[520px] overflow-auto rounded-xl border border-border bg-muted/40 p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
           {jsonText}
         </pre>
       )}
 
       {viewMode === "yaml" && (
-        <pre className="max-h-[520px] overflow-auto rounded-lg border border-border bg-muted/40 p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
+        <pre className="max-h-[520px] overflow-auto rounded-xl border border-border bg-muted/40 p-3 font-mono text-[11.5px] leading-relaxed text-foreground">
           {yamlText}
         </pre>
       )}

@@ -49,6 +49,37 @@ def _format_worker_input(state: ExecutorWorkerState) -> str:
     return "\n\n".join(parts)
 
 
+def _collect_upstream_results(
+    prior_results: list[dict[str, Any]],
+    dep_ids: list[str],
+) -> list[dict[str, Any]]:
+    by_task_id: dict[str, dict[str, Any]] = {}
+    by_fragment_id: dict[str, list[dict[str, Any]]] = {}
+    for res in prior_results:
+        tid = str(res.get("task_id") or "")
+        fid = str(res.get("fragment_id") or "")
+        if tid:
+            by_task_id[tid] = res
+        if fid:
+            by_fragment_id.setdefault(fid, []).append(res)
+
+    collected: list[dict[str, Any]] = []
+    seen: set[int] = set()
+    for dep in dep_ids:
+        if dep in by_task_id:
+            matches = [by_task_id[dep]]
+        elif dep in by_fragment_id:
+            matches = by_fragment_id[dep]
+        else:
+            matches = []
+        for item in matches:
+            obj_id = id(item)
+            if obj_id not in seen:
+                seen.add(obj_id)
+                collected.append(item)
+    return collected
+
+
 def dispatch_wave(state: ExecutorState) -> list[Send] | str:
     waves = state.get("execution_waves") or []
     wave_idx = state.get("current_wave_index", 0)
@@ -65,7 +96,6 @@ def dispatch_wave(state: ExecutorState) -> list[Send] | str:
         {k: v for k, v in r.items() if k not in ("_wave", "_index")}
         for r in (state.get("raw_results") or [])
     ]
-    prior_by_id = {r.get("fragment_id"): r for r in prior_results}
     full_history = state.get("history") or []
     full_active_context = state.get("active_context") or {}
 
@@ -75,18 +105,21 @@ def dispatch_wave(state: ExecutorState) -> list[Send] | str:
         action = task.get("action", "")
 
         if ctx_spec is not None:
-            dep_ids = ctx_spec.get("upstream_ids") or task.get("depends_on") or []
+            dep_ids = list(dict.fromkeys([
+                *(str(d) for d in (ctx_spec.get("upstream_ids") or []) if d),
+                *(str(d) for d in (task.get("depends_on") or []) if d),
+            ]))
             max_turns = max(0, int(ctx_spec.get("max_history_turns", 0) or 0))
             scoped_history = full_history[-max_turns:] if (ctx_spec.get("include_history") and max_turns > 0) else []
             scoped_active_context = full_active_context if ctx_spec.get("include_active_context", True) else {}
             keep_cache_hits = bool(ctx_spec.get("include_cache_hits")) or action == ActionType.USE_CACHE.value
         else:
-            dep_ids = task.get("depends_on") or []
+            dep_ids = [str(d) for d in (task.get("depends_on") or []) if d]
             scoped_history = full_history[-6:]
             scoped_active_context = full_active_context
             keep_cache_hits = True
 
-        upstream = [prior_by_id[d] for d in dep_ids if d in prior_by_id]
+        upstream = _collect_upstream_results(prior_results, dep_ids)
         frag = dict(_find_fragment(fragments, task.get("fragment_id", "")))
         if not keep_cache_hits and "cache_hits" in frag:
             frag.pop("cache_hits", None)
@@ -197,9 +230,10 @@ def _make_run_task_node(tool_registry: dict[str, ToolHandler]):
         writer = get_stream_writer()
         started = time.perf_counter()
         task = state["task"]
+        task_id = str(task.get("task_id") or task.get("fragment_id") or "")
         frag_id = task.get("fragment_id", "")
         action = task.get("action", "")
-        writer({"node": "executor", "status": "running", "fragment_id": frag_id, "action": action, "wave": state["wave"]})
+        writer({"node": "executor", "status": "running", "task_id": task_id, "fragment_id": frag_id, "action": action, "wave": state["wave"]})
 
         callbacks, parent_run_id = _get_callbacks(config)
         try:
@@ -207,6 +241,7 @@ def _make_run_task_node(tool_registry: dict[str, ToolHandler]):
         except Exception as exc:
             latency_ms = int((time.perf_counter() - started) * 1000)
             result = TaskExecutionResult(
+                task_id=task_id,
                 fragment_id=frag_id,
                 action=action,
                 status=ExecutionStatus.ERROR,
@@ -238,6 +273,7 @@ async def _execute_task(
     parent_run_id: uuid.UUID | None = None,
 ) -> TaskExecutionResult:
     task = state["task"]
+    task_id = str(task.get("task_id") or task.get("fragment_id") or "")
     frag_id = task.get("fragment_id", "")
     action = task.get("action", "")
     cbs = callbacks or []
@@ -261,6 +297,7 @@ async def _execute_task(
             }
             await _emit_tool_end(cbs, tool_run_id, out)
             return TaskExecutionResult(
+                task_id=task_id,
                 fragment_id=frag_id,
                 action=action,
                 status=ExecutionStatus.CACHED,
@@ -275,6 +312,7 @@ async def _execute_task(
     if action == ActionType.ASK_CLARIFICATION.value:
         latency_ms = int((time.perf_counter() - started) * 1000)
         return TaskExecutionResult(
+            task_id=task_id,
             fragment_id=frag_id,
             action=action,
             status=ExecutionStatus.NEEDS_CLARIFICATION,
@@ -305,6 +343,7 @@ async def _execute_task(
         await _emit_tool_end(cbs, tool_run_id, {"status": status.value, "summary": summary, "value": value})
         latency_ms = int((time.perf_counter() - started) * 1000)
         return TaskExecutionResult(
+            task_id=task_id,
             fragment_id=frag_id,
             action=action,
             status=status,
@@ -326,6 +365,7 @@ async def _execute_task(
     if handler is not None:
         tool_inputs = {
             "action": action,
+            "task_id": task_id,
             "fragment_id": frag_id,
             "query": task.get("query"),
             "instructions": task.get("instructions"),
@@ -344,14 +384,25 @@ async def _execute_task(
             raise
         await _emit_tool_end(cbs, tool_run_id, tool_out)
         latency_ms = int((time.perf_counter() - started) * 1000)
+        output_payload = tool_out.get("output", tool_out)
+        summary = str(tool_out.get("summary", "Executed tool successfully."))
+        tool_failed = isinstance(output_payload, dict) and output_payload.get("ok") is False
+        exec_status = ExecutionStatus.ERROR if tool_failed else ExecutionStatus.SUCCESS
+        err_msg = (
+            str(output_payload.get("error") or summary)
+            if tool_failed and isinstance(output_payload, dict)
+            else None
+        )
         return TaskExecutionResult(
+            task_id=task_id,
             fragment_id=frag_id,
             action=action,
-            status=ExecutionStatus.SUCCESS,
-            output=tool_out.get("output", tool_out),
-            summary=str(tool_out.get("summary", "Executed tool successfully.")),
+            status=exec_status,
+            output=output_payload,
+            summary=summary,
             citations=list(tool_out.get("citations") or []),
-            tool_calls=[{"tool": str(resolved_tool_name), "status": ExecutionStatus.SUCCESS.value}],
+            tool_calls=[{"tool": str(resolved_tool_name), "status": exec_status.value}],
+            error=err_msg,
             latency_ms=latency_ms,
         )
 
@@ -375,6 +426,7 @@ async def _execute_task(
         else []
     )
     return TaskExecutionResult(
+        task_id=task_id,
         fragment_id=frag_id,
         action=action,
         status=ExecutionStatus.PENDING_TOOL,

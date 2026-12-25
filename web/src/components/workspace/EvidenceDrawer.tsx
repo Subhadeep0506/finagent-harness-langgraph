@@ -33,25 +33,33 @@ export function EvidenceDrawer() {
   const thread = useActiveThread();
   if (!drawer.open || !thread) return null;
 
-  const all = thread.messages.flatMap((m) =>
-    m.role === "assistant"
-      ? m.evidence.map((ev, idx) => ({ key: `${m.id}:${idx}:${ev.id}`, messageId: m.id, ev }))
-      : [],
-  );
-  const msg = thread.messages.find((m) => m.id === drawer.messageId);
+  const targetMessage =
+    (drawer.messageId
+      ? thread.messages.find((m) => m.id === drawer.messageId && m.role === "assistant")
+      : undefined) ?? thread.messages.findLast((m) => m.role === "assistant");
+  const all =
+    targetMessage && targetMessage.role === "assistant"
+      ? targetMessage.evidence.map((ev, idx) => ({
+        key: `${targetMessage.id}:${idx}:${ev.id}`,
+        messageId: targetMessage.id,
+        ev,
+      }))
+      : [];
   const trace =
-    msg?.role === "assistant" ? msg.trace.find((t) => t.id === drawer.traceId) : undefined;
+    targetMessage?.role === "assistant"
+      ? targetMessage.trace.find((t) => t.id === drawer.traceId)
+      : undefined;
 
   return (
     <aside
-      className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-2xl bg-rail"
+      className="flex w-[380px] shrink-0 flex-col overflow-hidden rounded-xl bg-rail"
       aria-label="Evidence inspector"
     >
       <div className="flex h-12 items-center justify-between px-3">
         <div>
           <div className="text-sm font-semibold">Evidence inspector</div>
           <div className="font-mono text-[10px] text-muted-foreground">
-            {all.length} sources in this session
+            {all.length} source{all.length === 1 ? "" : "s"} for this answer
           </div>
         </div>
         <Button
@@ -89,7 +97,7 @@ export function EvidenceDrawer() {
               <TabBody
                 items={all.filter((entry) => kindTab(entry.ev) === tab)}
                 focusId={drawer.evidenceId}
-                focusMessageId={drawer.messageId}
+                focusMessageId={targetMessage?.id ?? null}
               />
             </TabsContent>
           ))}
@@ -128,7 +136,7 @@ function TabBody({
   if (!active)
     return (
       <p className="pt-6 text-center text-sm text-muted-foreground">
-        No sources of this type yet in this session.
+        No sources of this type for this answer.
       </p>
     );
   const ev = active.ev;

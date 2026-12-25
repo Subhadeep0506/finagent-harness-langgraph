@@ -13,7 +13,8 @@ from src.core.agents.curator.agent import _enforce_grounding_guard
 from src.core.agents.planner.agent import planner_node
 from src.core.agents.planner.schema import PlannerForm, PlannerOutput
 from src.core.harness.graph import prepare_turn_node
-from src.core.tools.code_execute_tool import _curate_sandbox_result
+from src.core.tools.code_execute_tool import _curate_sandbox_result, code_execute_tool
+from src.core.tools.web_search_tool import _build_effective_query
 from src.lib.storage.memory import MemoryStoreManager
 from src.lib.temporal import build_temporal_context, format_temporal_header
 from src.lib.tickers import ciks_for_ticker_query, search_tickers, ticker_for_cik
@@ -145,6 +146,94 @@ class TestTickersAndDaytonaMeta(unittest.TestCase):
         self.assertEqual(out["exit_code"], 0)
         self.assertFalse(out["timed_out"])
         self.assertEqual(out["latency_ms"], 420)
+
+    def test_code_execute_tool_fails_fast_on_empty_upstream(self) -> None:
+        task = {
+            "task_id": "f4_math",
+            "fragment_id": "f4",
+            "action": "python_math",
+            "query": "Compute YoY revenue growth",
+            "depends_on": ["f2_sql"],
+            "context": {"upstream_ids": ["f2_sql"]},
+        }
+        with patch("src.core.tools.code_execute_tool.DaytonaEngine") as mock_engine:
+            res = asyncio.run(code_execute_tool(task, [], {}))
+        mock_engine.assert_not_called()
+        self.assertFalse(res["output"]["ok"])
+        self.assertEqual(res["output"]["sandbox_id"], "")
+        self.assertIn("missing or empty", res["summary"].lower())
+
+    def test_code_execute_tool_fails_fast_on_zero_row_upstream_sql(self) -> None:
+        task = {
+            "task_id": "f4_math",
+            "fragment_id": "f4",
+            "action": "python_math",
+            "query": "Compute margin delta",
+            "depends_on": ["f2_sql"],
+            "context": {"upstream_ids": ["f2_sql"]},
+        }
+        upstream = [
+            {
+                "task_id": "f2_sql",
+                "fragment_id": "f2",
+                "action": "sql_query",
+                "status": "success",
+                "output": {"row_count": 0, "rows": []},
+            }
+        ]
+        with patch("src.core.tools.code_execute_tool.DaytonaEngine") as mock_engine:
+            res = asyncio.run(code_execute_tool(task, upstream, {}))
+        mock_engine.assert_not_called()
+        self.assertFalse(res["output"]["ok"])
+
+    def test_web_search_query_enrichment(self) -> None:
+        task = {"query": "Search the web for any major AI capex or restructuring announcements in 2026."}
+        ctx = {"companies": [{"name": "MICROSOFT CORP"}, {"name": "Alphabet Inc."}]}
+        effective = _build_effective_query(task, ctx)
+        self.assertEqual(
+            effective,
+            "MICROSOFT CORP Alphabet Inc any major AI capex or restructuring announcements in 2026",
+        )
+        already_scoped = _build_effective_query(
+            {"query": "Microsoft 2026 AI capex guidance"},
+            {"companies": [{"name": "MICROSOFT CORP"}]},
+        )
+        self.assertEqual(already_scoped, "Microsoft 2026 AI capex guidance")
+
+    def test_executor_sets_task_id_and_propagates_tool_error(self) -> None:
+        from src.core.agents.executor.agent import _execute_task
+        from src.core.agents.executor.schema import ExecutionStatus
+
+        async def _failing_tool(_task, _upstream, _ctx):
+            return {
+                "output": {"ok": False, "error": "No usable upstream data"},
+                "summary": "Skipped Python execution.",
+                "citations": [],
+            }
+
+        state = {
+            "task": {
+                "task_id": "f4_math",
+                "fragment_id": "f4",
+                "action": "python_math",
+                "tools": ["code_execute_tool"],
+                "query": "Compute margins",
+            },
+            "wave": 2,
+            "index": 0,
+            "fragment": {"fragment_id": "f4"},
+            "upstream_results": [],
+            "query": "Compute margins",
+            "history": [],
+            "active_context": {},
+        }
+        result = asyncio.run(
+            _execute_task(state, {"python_math": _failing_tool}, None, 0.0)
+        )
+        self.assertEqual(result.task_id, "f4_math")
+        self.assertEqual(result.fragment_id, "f4")
+        self.assertEqual(result.status, ExecutionStatus.ERROR)
+        self.assertIn("No usable upstream data", result.error or "")
 
 
 class TestMemoryApiRouter(unittest.TestCase):

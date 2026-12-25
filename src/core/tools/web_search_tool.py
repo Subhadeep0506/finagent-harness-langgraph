@@ -1,7 +1,39 @@
+import re
 from typing import Any
 
 from src.lib.web_scrape import crawl4ai_scrape_client
 from src.lib.web_search import ateve_search_client
+
+_SEARCH_PREFIX_RE = re.compile(
+    r"^\s*(?:please\s+)?(?:search\s+(?:the\s+web|online)\s+for|search\s+for|look\s+up)\s+",
+    re.IGNORECASE,
+)
+
+
+def _build_effective_query(task: dict[str, Any], active_context: dict[str, Any]) -> str:
+    raw = str(task.get("query") or "").strip()
+    if not raw:
+        return ""
+    cleaned = _SEARCH_PREFIX_RE.sub("", raw).strip().rstrip(".")
+    query_lower = cleaned.lower()
+
+    companies = active_context.get("companies") if isinstance(active_context, dict) else None
+    missing_names: list[str] = []
+    if isinstance(companies, list):
+        for company in companies:
+            if not isinstance(company, dict):
+                continue
+            name = str(company.get("name") or "").strip().rstrip(".")
+            if not name:
+                continue
+            first_token = name.split()[0].lower()
+            if name.lower() in query_lower or (len(first_token) >= 3 and first_token in query_lower):
+                continue
+            missing_names.append(name)
+
+    if missing_names:
+        return f"{' '.join(missing_names)} {cleaned}".strip()
+    return cleaned
 
 
 _SCRAPE_KEYWORDS = (
@@ -45,7 +77,7 @@ async def web_search_tool(
     upstream_results: list[dict[str, Any]],
     active_context: dict[str, Any],
 ) -> dict[str, Any]:
-    query = str(task.get("query") or "").strip()
+    query = _build_effective_query(task, active_context)
     if not query:
         return {
             "output": {"results": [], "scraped_pages": [], "error": "Empty search query."},
