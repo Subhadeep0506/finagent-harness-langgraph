@@ -29,7 +29,7 @@ docker compose up -d
 
 This launches `postgres:18-alpine` (`container_name: pg-sf-loans`) on port `5432` with default credentials from [docker-compose.yml](docker-compose.yml):
 - User: `myuser`
-- Password: `Pillsgap0506`
+- Password: `password-here`
 - Database: `mydb`
 
 > App tables (`users`, `sessions`, `messages`, `approvals`, `events`, `tool_calls`, `trace_spans`) are **created automatically** on backend startup via `init_db()`.
